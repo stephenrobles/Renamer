@@ -73,7 +73,7 @@ rename,file,batch,ai,organize,downloads,screenshot,pdf,scan,voice memo,folder,wa
 ## App Review Information
 
 - **Sign-in required:** No
-- **Contact:** Stephen Robles
+- **Contact:** Stephen Robles (the email is passed to `Tools/appstore.mjs` as `ASC_EMAIL`, not kept here)
 - **Notes:**
   Renamer renames files from their contents using the on-device Apple Intelligence model
   (FoundationModels). It needs a Mac with Apple Intelligence turned on; otherwise the window shows

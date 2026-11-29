@@ -21,6 +21,9 @@ import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// The contact email for App Review and TestFlight is not kept in the repo. Pass it as ASC_EMAIL
+// when a contact is first set; without it, whatever App Store Connect already has is left alone.
+const CONTACT_EMAIL = process.env.ASC_EMAIL;
 const KEY_ID = process.env.ASC_KEY_ID || "Z5YD293RLM";
 const ISSUER_ID = process.env.ASC_ISSUER_ID || "69a6de84-dcf8-47e3-e053-5b8c7c11a4d1";
 const BUNDLE_ID = "fm.beard.Renamer";
@@ -161,7 +164,7 @@ async function metadata() {
     const { whatsNew, ...rest } = attrs; await save(rest);
   }
   const details = await get(`/appStoreVersions/${v.id}/appStoreReviewDetail`).catch(() => null);
-  const review = { contactFirstName: "Stephen", contactLastName: "Robles", ...(process.env.ASC_EMAIL ? { contactEmail: process.env.ASC_EMAIL } : {}), demoAccountRequired: false, notes: META.reviewNotes };
+  const review = { contactFirstName: "Stephen", contactLastName: "Robles", ...(CONTACT_EMAIL ? { contactEmail: CONTACT_EMAIL } : {}), demoAccountRequired: false, notes: META.reviewNotes };
   const phone = process.env.ASC_PHONE || await reviewPhoneFromOtherApp();
   if (phone) review.contactPhone = phone;
   if (details?.data) await patch(`/appStoreReviewDetails/${details.data.id}`, { data: { type: "appStoreReviewDetails", id: details.data.id, attributes: review } });
