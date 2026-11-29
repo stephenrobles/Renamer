@@ -1,6 +1,6 @@
 # Renamer — App Store listing
 
-The listing for 1.0, kept here as the source of truth. Uploaded by `Tools/appstore.mjs`
+The listing for 1.0.1 (the first version on the store; 1.0 was withdrawn from review and replaced), kept here as the source of truth. Uploaded by `Tools/appstore.mjs`
 (metadata, screenshots, build attachment, submission). The app record itself has to be created
 by hand in App Store Connect (My Apps › + › New App: macOS, bundle ID fm.beard.Renamer, SKU
 Renamer); the API cannot do that.
@@ -25,7 +25,7 @@ Renamer); the API cannot do that.
 - **Marketing URL:** https://beard.fm/app/renamer/
 - **App privacy:** Data Not Collected
 
-## Version Information (1.0)
+## Version Information (1.0.1)
 
 **Promotional text (170):**
 Turn IMG_4417 and scan0042 into names you can find. Renamer reads each file on your Mac with Apple Intelligence and names it for what's inside. Nothing leaves your Mac.
@@ -63,7 +63,7 @@ NAMES THE WAY YOU LIKE THEM
 CAREFUL BY DESIGN
 • The file extension is never changed and nothing is ever overwritten
 • Apps, archives and source code are never renamed
-• Lives in the menu bar, with an optional Dock icon, and can open at login
+• Lives in the menu bar, with your choice of menu bar icon and an optional Dock icon, and can open at login
 
 Renamer requires macOS 26 or later on a Mac with Apple silicon, with Apple Intelligence turned on.
 
@@ -80,7 +80,8 @@ rename,file,batch,ai,organize,downloads,screenshot,pdf,scan,voice memo,folder,wa
   a banner explaining that and does nothing. To try it: choose Rename Folder, pick a folder with a
   few images or PDFs, click Suggest Names, then Rename, then Undo. Watch Folders adds folders
   (chosen through a standard Open panel and kept with security-scoped bookmarks) whose new arrivals
-  are renamed automatically. Recordings are transcribed on-device with the Speech framework to
+  are renamed automatically. Settings has Open at Login, the Dock icon switch and the menu bar
+  icon. Recordings are transcribed on-device with the Speech framework to
   name them. The app makes no network requests and collects no data.
 
 ## Screenshots

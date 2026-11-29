@@ -33,11 +33,11 @@ func window(_ name: String, selected: Int) -> NSImage {
     let pixels = NSSize(width: source.representations[0].pixelsWide, height: source.representations[0].pixelsHigh)
     let rep = render(size: pixels) { rect in
         source.draw(in: rect, from: .zero, operation: .copy, fraction: 1)
-        // Toolbar geometry in 2x pixels from the top-left: three 226-wide segments from x = 222, 72 tall from y = 16.
-        let segment = NSRect(x: 222 + 226 * CGFloat(selected) + 8, y: rect.height - 16 - 72 + 8, width: 226 - 16, height: 72 - 16)
+        // Toolbar geometry in 2x pixels from the top-left: four 226-wide segments from x = 192, 72 tall from y = 16.
+        let segment = NSRect(x: 192 + 226 * CGFloat(selected) + 8, y: rect.height - 16 - 72 + 8, width: 226 - 16, height: 72 - 16)
         color(0xE3E3E6).setFill()
         NSBezierPath(roundedRect: segment, xRadius: segment.height / 2, yRadius: segment.height / 2).fill()
-        let label = ["Rename Folder", "Watch Folders", "Naming"][selected] as NSString
+        let label = ["Rename Folder", "Watch Folders", "Naming", "Settings"][selected] as NSString
         let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 26, weight: .medium), .foregroundColor: color(0x000000, 0.85)]
         let size = label.size(withAttributes: attrs)
         label.draw(at: NSPoint(x: segment.midX - size.width / 2, y: segment.midY - size.height / 2 + 1), withAttributes: attrs)
@@ -82,7 +82,7 @@ func headline(_ title: String, _ subtitle: String, at origin: NSPoint, width: CG
 func shot(_ picture: NSImage, title: String, subtitle: String) -> NSBitmapImageRep {
     render(size: NSSize(width: 2880, height: 1800)) { rect in
         background(rect)
-        headline(title, subtitle, at: NSPoint(x: 180, y: 1300), width: 1130, titleSize: 122)
+        headline(title, subtitle, at: NSPoint(x: 180, y: 1300), width: 1080, titleSize: 122)
         let icon = NSImage(contentsOfFile: "Renamer/Assets.xcassets/AppIcon.appiconset/icon_1024.png")!
         icon.draw(in: NSRect(x: 150, y: 150, width: 520, height: 520))
         let fit = 1520 / picture.size.height
