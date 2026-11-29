@@ -1,0 +1,84 @@
+# Renamer — App Store listing (draft)
+
+Draft for 1.0. Nothing here has been entered in App Store Connect yet: the app record does not
+exist, the name has not been checked for availability, and the URLs below point at pages that
+still have to be published on beard.fm.
+
+## App Information
+
+- **Name:** Renamer: Smart File Names
+- **Subtitle (30):** Name files by what's in them
+- **Bundle ID:** fm.beard.Renamer (Mac)
+- **SKU:** Renamer
+- **Primary category:** Utilities
+- **Secondary category:** Productivity
+- **Content rights:** Does not contain, show, or access third-party content
+- **Age rating:** 4+ (no questionnaire items apply)
+- **Price:** Free, all territories
+- **Copyright:** 2026 Stephen Robles
+- **Privacy Policy URL:** https://beard.fm/app/renamer/privacy/
+- **Support URL:** https://beard.fm/app/support/?app=renamer
+- **Marketing URL:** https://beard.fm/app/renamer/
+- **App privacy:** Data Not Collected
+
+## Version Information (1.0)
+
+**Promotional text (170):**
+Turn IMG_4417 and scan0042 into names you can find. Renamer reads each file on your Mac with Apple Intelligence and names it for what's inside. Nothing leaves your Mac.
+
+**Description (4000):**
+Renamer gives your files names that say what they are. It reads each file with the Apple Intelligence model built into your Mac and renames it from its contents: IMG_4417.heic becomes King Penguin.heic, scan0042.pdf becomes Invoice From Acme Plumbing LLC.pdf, New Recording 12.m4a becomes Dentist Appointment Reminder.m4a.
+
+Everything happens on your Mac. No file, and no file name, is ever sent anywhere.
+
+RENAME A WHOLE FOLDER
+• Choose a folder, or drop one on the window, and Renamer suggests a name for every file in it
+• Look the names over first: uncheck anything you'd rather leave, or edit a name, then rename
+• Include the folders inside it, or just the top level
+• Changed your mind? Undo puts every file back
+
+WATCH YOUR FOLDERS
+• Add Downloads, your screenshots folder or any other, and new files are renamed as they arrive
+• Files that arrive while Renamer isn't running are renamed the next time it opens
+• Files that were already there are left alone, and so is anything you rename yourself
+• See what was renamed lately and undo any of it
+
+IT READS WHAT'S INSIDE
+• Photos, screenshots and graphics: what they show, and any text in them
+• PDFs: their text, or the first page when it's a scan
+• Documents: text, Markdown, RTF, Word, Pages, Keynote, Numbers, Excel, PowerPoint, CSV and web pages
+• Voice memos and other recordings: what is said in them
+• Video: a frame, and what is said
+
+NAMES THE WAY YOU LIKE THEM
+• Title Case, Sentence case, lowercase-with-hyphens or lowercase_with_underscores
+• Short, medium or long
+• Add the date at the start or the end
+• Give your own instructions, such as "Start invoices with the company name"
+
+CAREFUL BY DESIGN
+• The file extension is never changed and nothing is ever overwritten
+• Apps, archives and source code are never renamed
+• Lives in the menu bar, with an optional Dock icon, and can open at login
+
+Renamer requires macOS 26 or later on a Mac with Apple silicon, with Apple Intelligence turned on.
+
+**Keywords (100):**
+rename,file,batch,ai,organize,downloads,screenshot,pdf,scan,voice memo,folder,watch,tidy,name
+
+## App Review Information
+
+- **Sign-in required:** No
+- **Contact:** Stephen Robles
+- **Notes:**
+  Renamer renames files from their contents using the on-device Apple Intelligence model
+  (FoundationModels). It needs a Mac with Apple Intelligence turned on; otherwise the window shows
+  a banner explaining that and does nothing. To try it: choose Rename Folder, pick a folder with a
+  few images or PDFs, click Suggest Names, then Rename, then Undo. Watch Folders adds folders
+  (chosen through a standard Open panel and kept with security-scoped bookmarks) whose new arrivals
+  are renamed automatically. Recordings are transcribed on-device with the Speech framework to
+  name them. The app makes no network requests and collects no data.
+
+## Screenshots
+
+Mac (2880 × 1800), still to be made.

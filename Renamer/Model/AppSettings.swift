@@ -1,0 +1,65 @@
+import Foundation
+import Observation
+
+/// The user's choices, kept in UserDefaults.
+@MainActor @Observable
+final class AppSettings {
+    static let shared = AppSettings()
+
+    var style: NameStyle { didSet { defaults.set(style.rawValue, forKey: Keys.style) } }
+    var length: NameLength { didSet { defaults.set(length.rawValue, forKey: Keys.length) } }
+    var date: DatePlacement { didSet { defaults.set(date.rawValue, forKey: Keys.date) } }
+    var customInstructions: String { didSet { defaults.set(customInstructions, forKey: Keys.instructions) } }
+    var enabledKinds: Set<FileKind> { didSet { defaults.set(enabledKinds.map(\.rawValue).sorted(), forKey: Keys.kinds) } }
+
+    /// Renaming a chosen folder: go into the folders inside it too.
+    var includeSubfolders: Bool { didSet { defaults.set(includeSubfolders, forKey: Keys.subfolders) } }
+    /// Show the suggested names and wait for a go-ahead before touching any file.
+    var previewFirst: Bool { didSet { defaults.set(previewFirst, forKey: Keys.preview) } }
+    /// Leave files alone that Renamer has named before.
+    var skipAlreadyNamed: Bool { didSet { defaults.set(skipAlreadyNamed, forKey: Keys.skipNamed) } }
+    var notifyOnRename: Bool { didSet { defaults.set(notifyOnRename, forKey: Keys.notify) } }
+    /// Off means the app lives only in the menu bar (and in the Dock while its window is open).
+    var showDockIcon: Bool { didSet { defaults.set(showDockIcon, forKey: Keys.dock) } }
+    /// Bookmark of the folder last chosen for renaming, so it is still there next launch.
+    var lastFolderBookmark: Data? { didSet { defaults.set(lastFolderBookmark, forKey: Keys.lastFolder) } }
+
+    var namingOptions: NamingOptions {
+        NamingOptions(style: style, length: length, date: date, customInstructions: customInstructions)
+    }
+
+    private let defaults = UserDefaults.standard
+
+    private enum Keys {
+        static let style = "nameStyle"
+        static let length = "nameLength"
+        static let date = "datePlacement"
+        static let instructions = "customInstructions"
+        static let kinds = "enabledKinds"
+        static let subfolders = "includeSubfolders"
+        static let preview = "previewFirst"
+        static let skipNamed = "skipAlreadyNamed"
+        static let notify = "notifyOnRename"
+        static let dock = "showDockIcon"
+        static let lastFolder = "lastFolderBookmark"
+    }
+
+    private init() {
+        defaults.register(defaults: [Keys.preview: true, Keys.skipNamed: true, Keys.notify: true, Keys.dock: true])
+        style = defaults.string(forKey: Keys.style).flatMap(NameStyle.init) ?? .title
+        length = defaults.string(forKey: Keys.length).flatMap(NameLength.init) ?? .medium
+        date = defaults.string(forKey: Keys.date).flatMap(DatePlacement.init) ?? .none
+        customInstructions = defaults.string(forKey: Keys.instructions) ?? ""
+        if let saved = defaults.stringArray(forKey: Keys.kinds) {
+            enabledKinds = Set(saved.compactMap(FileKind.init))
+        } else {
+            enabledKinds = Set(FileKind.allCases)
+        }
+        includeSubfolders = defaults.bool(forKey: Keys.subfolders)
+        previewFirst = defaults.bool(forKey: Keys.preview)
+        skipAlreadyNamed = defaults.bool(forKey: Keys.skipNamed)
+        notifyOnRename = defaults.bool(forKey: Keys.notify)
+        showDockIcon = defaults.bool(forKey: Keys.dock)
+        lastFolderBookmark = defaults.data(forKey: Keys.lastFolder)
+    }
+}
