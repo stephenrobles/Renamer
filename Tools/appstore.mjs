@@ -12,6 +12,7 @@
 //   release      automatic release after approval, or --manual to release by hand
 //   withdraw     cancel the pending review submission (the version becomes Developer Rejected) so a new build can be attached and resubmitted
 //   status       print versions, builds and review state
+//   exclude      take the app off sale in the given territories, e.g. `exclude CHN`
 // The version string is MARKETING_VERSION from the Xcode project (override with ASC_VERSION).
 // Auth: App Store Connect API key at ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8.
 import { createPrivateKey, sign, createHash } from "node:crypto";
@@ -312,7 +313,24 @@ async function status() {
   for (const s of subs.data) console.log(`  submission ${s.id}: ${s.attributes.state}`);
 }
 
-const commands = { bundleid, metadata, prepare, screenshots, attach, submit, release, withdraw, status };
+/// Takes the app off sale in the given territories (ISO codes), e.g. `exclude CHN`.
+/// Renamer is not offered in China mainland: Apple Intelligence is not available there, and the
+/// App Compliance questions about AI-generated content are answered on that basis.
+async function exclude() {
+  const codes = process.argv.slice(3).map((c) => c.toUpperCase());
+  if (!codes.length) { console.error("usage: node Tools/appstore.mjs exclude <TERRITORY> […]"); process.exit(1); }
+  const a = await app();
+  const rows = await all(`/v2/appAvailabilities/${a.id}/territoryAvailabilities?include=territory&limit=200`);
+  for (const row of rows) {
+    const code = row.relationships?.territory?.data?.id;
+    if (!codes.includes(code)) continue;
+    if (!row.attributes.available) { console.log(`${code}: already unavailable`); continue; }
+    await patch(`/territoryAvailabilities/${row.id}`, { data: { type: "territoryAvailabilities", id: row.id, attributes: { available: false } } });
+    console.log(`${code}: no longer available`);
+  }
+}
+
+const commands = { bundleid, metadata, prepare, screenshots, attach, submit, release, withdraw, status, exclude };
 const cmd = process.argv[2];
-if (!commands[cmd]) { console.error("usage: node Tools/appstore.mjs bundleid|metadata|prepare|screenshots|attach|submit|release|withdraw|status"); process.exit(1); }
+if (!commands[cmd]) { console.error("usage: node Tools/appstore.mjs bundleid|metadata|prepare|screenshots|attach|submit|release|withdraw|status|exclude"); process.exit(1); }
 await commands[cmd]();

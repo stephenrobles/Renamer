@@ -15,7 +15,10 @@ Renamer); the API cannot do that.
 - **Secondary category:** Productivity
 - **Content rights:** Does not contain, show, or access third-party content
 - **Age rating:** 4+ (no questionnaire items apply)
-- **Price:** Free, all territories
+- **Price:** Free, all territories except China mainland (`node Tools/appstore.mjs exclude CHN`;
+  Apple Intelligence is not available there)
+- **App Compliance (China mainland):** Security Assessment: No. AI Generated or Synthetic
+  Content: No. Answered on the basis that the app is not offered in China mainland.
 - **Copyright:** 2026 Stephen Robles
 - **Privacy Policy URL:** https://beard.fm/app/renamer/privacy/
 - **Support URL:** https://beard.fm/app/support/?app=renamer
