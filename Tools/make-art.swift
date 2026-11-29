@@ -82,7 +82,7 @@ func headline(_ title: String, _ subtitle: String, at origin: NSPoint, width: CG
 func shot(_ picture: NSImage, title: String, subtitle: String) -> NSBitmapImageRep {
     render(size: NSSize(width: 2880, height: 1800)) { rect in
         background(rect)
-        headline(title, subtitle, at: NSPoint(x: 180, y: 1300), width: 1260, titleSize: 122)
+        headline(title, subtitle, at: NSPoint(x: 180, y: 1300), width: 1130, titleSize: 122)
         let icon = NSImage(contentsOfFile: "Renamer/Assets.xcassets/AppIcon.appiconset/icon_1024.png")!
         icon.draw(in: NSRect(x: 150, y: 150, width: 520, height: 520))
         let fit = 1520 / picture.size.height

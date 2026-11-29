@@ -1,8 +1,9 @@
-# Renamer — App Store listing (draft)
+# Renamer — App Store listing
 
-Draft for 1.0. Nothing here has been entered in App Store Connect yet: the app record does not
-exist, the name has not been checked for availability, and the URLs below point at pages that
-still have to be published on beard.fm.
+The listing for 1.0, kept here as the source of truth. Uploaded by `Tools/appstore.mjs`
+(metadata, screenshots, build attachment, submission). The app record itself has to be created
+by hand in App Store Connect (My Apps › + › New App: macOS, bundle ID fm.beard.Renamer, SKU
+Renamer); the API cannot do that.
 
 ## App Information
 
@@ -81,4 +82,8 @@ rename,file,batch,ai,organize,downloads,screenshot,pdf,scan,voice memo,folder,wa
 
 ## Screenshots
 
-Mac (2880 × 1800), still to be made.
+Mac (2880 × 1800), in `AppStore/screenshots/`, composed by `swift Tools/make-art.swift` from the
+window pictures in `AppStore/windows/`:
+- `mac-01-rename.png` — Rename Folder with suggested names
+- `mac-02-watch.png` — Watch Folders with recent activity
+- `mac-03-naming.png` — the Naming pane
