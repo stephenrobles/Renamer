@@ -7,6 +7,7 @@ final class AppUpdater {
     static let shared = AppUpdater()
     static let isAvailable = false
     let canCheckForUpdates = false
+    var automaticallyChecksForUpdates = false
     func checkForUpdates() {}
 }
 #else
@@ -26,6 +27,18 @@ final class AppUpdater: NSObject, SPUStandardUserDriverDelegate {
     @ObservationIgnored private var cancellable: AnyCancellable?
 
     private(set) var canCheckForUpdates = false
+
+    var automaticallyChecksForUpdates: Bool {
+        get {
+            access(keyPath: \.automaticallyChecksForUpdates)
+            return controller.updater.automaticallyChecksForUpdates
+        }
+        set {
+            withMutation(keyPath: \.automaticallyChecksForUpdates) {
+                controller.updater.automaticallyChecksForUpdates = newValue
+            }
+        }
+    }
 
     override private init() {
         super.init()

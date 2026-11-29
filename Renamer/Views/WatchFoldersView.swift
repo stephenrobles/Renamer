@@ -6,8 +6,6 @@ struct WatchFoldersView: View {
     @Bindable private var settings = AppSettings.shared
     private var watcher: FolderWatcher { .shared }
     private var history: RenameHistory { .shared }
-    @State private var loginEnabled = false
-    @State private var loginError: String?
     @State private var undoError: String?
 
     var body: some View {
@@ -34,20 +32,13 @@ struct WatchFoldersView: View {
                 Text("Files already in a folder when you add it are left alone. New arrivals are renamed once they have finished downloading or copying, and nothing is ever overwritten. Anything that arrives while Renamer isn't running is renamed the next time it opens.")
             }
 
-            Section("In the Background") {
-                Toggle("Open Renamer at login", isOn: Binding(get: { loginEnabled }, set: { setLogin($0) }))
-                    .onAppear { loginEnabled = LoginItem.isEnabled }
-                if let loginError {
-                    Text(loginError).font(.caption).foregroundStyle(.red)
-                }
+            Section {
                 Toggle("Show a notification for each rename", isOn: $settings.notifyOnRename)
                     .onChange(of: settings.notifyOnRename) { _, on in
                         if on { Notifier.requestAuthorization() }
                     }
-                Toggle("Show Renamer in the Dock", isOn: $settings.showDockIcon)
-                Text("Renamer stays in the menu bar and keeps working after you close this window. At login it opens without a window. With the Dock icon off, it appears in the Dock only while this window is open.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            } footer: {
+                Text("Renamer stays in the menu bar and keeps working after you close this window. Open at Login and the Dock icon are in Settings.")
             }
 
             if !watcher.activity.isEmpty {
@@ -171,15 +162,5 @@ struct WatchFoldersView: View {
         } catch {
             undoError = error.localizedDescription
         }
-    }
-
-    private func setLogin(_ on: Bool) {
-        do {
-            try LoginItem.setEnabled(on)
-            loginError = nil
-        } catch {
-            loginError = error.localizedDescription
-        }
-        loginEnabled = LoginItem.isEnabled
     }
 }

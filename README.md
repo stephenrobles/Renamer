@@ -7,7 +7,7 @@ Intelligence model. `IMG_4417.heic` becomes `King Penguin.heic`, `scan0042.pdf` 
 **[beard.fm/app/renamer](https://beard.fm/app/renamer/)** · free, MIT licensed · a direct
 download with automatic updates, and a Mac App Store version.
 
-One window, three panes:
+One window, four panes:
 
 - **Rename Folder.** Choose a folder (or drop one on the window or the Dock icon). With
   *Preview names before renaming* on, Renamer suggests a name for every file and waits: uncheck
@@ -17,14 +17,17 @@ One window, three panes:
 - **Watch Folders.** Add folders (Downloads, a screenshots folder) and every file that arrives
   in them is renamed automatically, including files that turned up while Renamer wasn't running,
   with an optional notification and a Recent Activity list where each rename can be undone. Each
-  folder has its own *Subfolders* checkbox. *Open Renamer at login* starts it without a window.
+  folder has its own *Subfolders* checkbox.
 - **Naming.** Style (Title Case, Sentence case, lowercase-with-hyphens,
   lowercase_with_underscores), length, an optional `yyyy-MM-dd` date at the start or end, free
   text instructions passed to the model with every file, and which kinds of file to rename.
 
+- **Settings.** *Open Renamer at login*, *Show Renamer in the Dock*, the menu bar icon (eight to
+  choose from) and, in the direct download, update checks.
+
 Renamer also sits in the menu bar (what it is doing, the last few renames, the way back to the
-window) and keeps running when its window is closed. *Show Renamer in the Dock* can be switched
-off, in which case the Dock icon appears only while the window is open.
+window and to Settings) and keeps running when its window is closed. With the Dock icon switched
+off, it appears in the Dock only while the window is open.
 
 Requires macOS 26 on Apple silicon with Apple Intelligence turned on. On macOS 27 the model
 is shown images directly; on macOS 26 it is told what Vision's text recognition and classifier
@@ -76,7 +79,7 @@ the next start is a fresh one.
 - `Model/BatchRenamer.swift`, `FolderWatcher.swift`: the two ways in.
 - `Model/SpeechReader.swift`: hears the opening of a recording with `SpeechAnalyzer`.
 - `Model/AppUpdater.swift`: Sparkle in the direct build, a stub in the App Store build.
-- `Views/`: the three panes. `RenamerApp.swift`: the window, the menu bar item, menu commands,
+- `Views/`: the four panes. `RenamerApp.swift`: the window, the menu bar item, menu commands,
   the Dock icon policy and the app delegate.
 
 ## Two builds

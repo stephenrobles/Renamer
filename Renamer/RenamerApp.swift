@@ -11,9 +11,9 @@ struct RenamerApp: App {
     var body: some Scene {
         Window("Renamer", id: "main") {
             ContentView()
-                .frame(minWidth: 520, minHeight: 460)
+                .frame(minWidth: 580, minHeight: 460)
         }
-        .defaultSize(width: 560, height: 660)
+        .defaultSize(width: 600, height: 660)
         // A folder dropped on the Dock icon while the window is closed needs the window back.
         .onChange(of: navigation.windowRequests) { _, _ in
             openWindow(id: "main")
@@ -24,6 +24,13 @@ struct RenamerApp: App {
                     Button("Check for Updates…") { updater.checkForUpdates() }
                         .disabled(!updater.canCheckForUpdates)
                 }
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") {
+                    navigation.tab = .settings
+                    openWindow(id: "main")
+                }
+                .keyboardShortcut(",")
             }
             CommandGroup(replacing: .newItem) {
                 Button("Choose Folder…") {
@@ -47,8 +54,11 @@ struct RenamerApp: App {
 
         // Always there, so the app can be reached while it watches folders with no window and,
         // if the user chooses, no Dock icon.
-        MenuBarExtra("Renamer", systemImage: "character.cursor.ibeam") {
+        MenuBarExtra {
             MenuBarMenu()
+        } label: {
+            Label("Renamer", systemImage: AppSettings.shared.menuBarSymbol)
+                .labelStyle(.iconOnly)
         }
     }
 }
@@ -82,6 +92,8 @@ struct MenuBarMenu: View {
             FolderPanel.chooseFolderToRename()
         }
         Button("Watch Folders…") { show(.watch) }
+        Button("Settings…") { show(.settings) }
+            .keyboardShortcut(",")
 
         Divider()
         if AppUpdater.isAvailable {
@@ -118,6 +130,7 @@ final class AppNavigation {
         case rename
         case watch
         case naming
+        case settings
 
         var id: String { rawValue }
 
@@ -126,6 +139,7 @@ final class AppNavigation {
             case .rename: "Rename Folder"
             case .watch: "Watch Folders"
             case .naming: "Naming"
+            case .settings: "Settings"
             }
         }
     }

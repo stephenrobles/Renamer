@@ -11,6 +11,7 @@ struct ContentView: View {
             case .rename: RenameFolderView()
             case .watch: WatchFoldersView()
             case .naming: NamingView()
+            case .settings: SettingsView()
             }
         }
         .toolbar {

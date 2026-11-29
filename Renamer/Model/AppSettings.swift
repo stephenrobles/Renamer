@@ -21,6 +21,8 @@ final class AppSettings {
     var notifyOnRename: Bool { didSet { defaults.set(notifyOnRename, forKey: Keys.notify) } }
     /// Off means the app lives only in the menu bar (and in the Dock while its window is open).
     var showDockIcon: Bool { didSet { defaults.set(showDockIcon, forKey: Keys.dock) } }
+    /// SF Symbol shown in the menu bar.
+    var menuBarSymbol: String { didSet { defaults.set(menuBarSymbol, forKey: Keys.menuBarSymbol) } }
     /// Bookmark of the folder last chosen for renaming, so it is still there next launch.
     var lastFolderBookmark: Data? { didSet { defaults.set(lastFolderBookmark, forKey: Keys.lastFolder) } }
 
@@ -41,6 +43,7 @@ final class AppSettings {
         static let skipNamed = "skipAlreadyNamed"
         static let notify = "notifyOnRename"
         static let dock = "showDockIcon"
+        static let menuBarSymbol = "menuBarSymbol"
         static let lastFolder = "lastFolderBookmark"
     }
 
@@ -60,6 +63,28 @@ final class AppSettings {
         skipAlreadyNamed = defaults.bool(forKey: Keys.skipNamed)
         notifyOnRename = defaults.bool(forKey: Keys.notify)
         showDockIcon = defaults.bool(forKey: Keys.dock)
+        let symbol = defaults.string(forKey: Keys.menuBarSymbol)
+        menuBarSymbol = symbol.flatMap { MenuBarIcon.all.contains($0) ? $0 : nil } ?? MenuBarIcon.standard
         lastFolderBookmark = defaults.data(forKey: Keys.lastFolder)
+    }
+}
+
+/// The symbols offered for the menu bar item.
+nonisolated enum MenuBarIcon {
+    static let standard = "character.cursor.ibeam"
+    static let all = [standard, "pencil.line", "tag", "wand.and.sparkles", "sparkles", "textformat", "doc.text.magnifyingglass", "folder.badge.gearshape"]
+
+    static func name(_ symbol: String) -> String {
+        switch symbol {
+        case "character.cursor.ibeam": "Text cursor"
+        case "pencil.line": "Pencil"
+        case "tag": "Tag"
+        case "wand.and.sparkles": "Magic wand"
+        case "sparkles": "Sparkles"
+        case "textformat": "Letters"
+        case "doc.text.magnifyingglass": "Document"
+        case "folder.badge.gearshape": "Folder"
+        default: symbol
+        }
     }
 }
