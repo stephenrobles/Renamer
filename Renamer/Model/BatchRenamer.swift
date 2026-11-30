@@ -48,11 +48,27 @@ final class BatchRenamer {
         var fileExtension: String { url.pathExtension }
     }
 
+    /// A file in the folder that is not offered for renaming, and why, so the window can say.
+    nonisolated struct LeftOut: Identifiable, Sendable {
+        enum Reason: Sendable {
+            /// A kind Renamer reads, but switched off in Naming.
+            case switchedOff(FileKind)
+            case unknownKind
+        }
+
+        let id = UUID()
+        var name: String
+        var subfolder: String
+        var reason: Reason
+    }
+
     private(set) var folder: URL?
     private(set) var phase: Phase = .empty
     var items: [Item] = []
     /// Files in the folder that aren't a kind Renamer reads, or whose kind is switched off.
     private(set) var unsupportedCount = 0
+    /// Those files by name (the first few hundred), for the window to list.
+    private(set) var leftOut: [LeftOut] = []
     /// Files left out because Renamer named them before.
     private(set) var alreadyNamedCount = 0
     private(set) var completedCount = 0
@@ -104,6 +120,7 @@ final class BatchRenamer {
         folderAccess = nil
         folder = nil
         items = []
+        leftOut = []
         phase = .empty
         settings.lastFolderBookmark = nil
     }
@@ -123,6 +140,7 @@ final class BatchRenamer {
             guard !Task.isCancelled else { return }
             items = result.files.map { Item(url: $0.url, originalName: $0.url.lastPathComponent, kind: $0.kind, subfolder: $0.subfolder) }
             unsupportedCount = result.unsupported
+            leftOut = result.leftOut
             alreadyNamedCount = result.alreadyNamed
             completedCount = 0
             phase = .ready
@@ -137,6 +155,7 @@ final class BatchRenamer {
         }
 
         var files: [File] = []
+        var leftOut: [LeftOut] = []
         var unsupported = 0
         var alreadyNamed = 0
     }
@@ -155,16 +174,21 @@ final class BatchRenamer {
         for case let url as URL in enumerator {
             guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
             guard !FileKind.isTemporaryName(url.lastPathComponent) else { continue }
-            guard let kind = FileKind.of(url), kinds.contains(kind) else {
+            let components = url.standardizedFileURL.pathComponents
+            let subfolder = components.dropFirst(rootComponents).dropLast().joined(separator: "/")
+            let recognised = FileKind.of(url)
+            guard let kind = recognised, kinds.contains(kind) else {
                 result.unsupported += 1
+                if result.leftOut.count < 300 {
+                    result.leftOut.append(LeftOut(name: url.lastPathComponent, subfolder: subfolder,
+                                                  reason: recognised.map { .switchedOff($0) } ?? .unknownKind))
+                }
                 continue
             }
             if skipNamed, RenameEngine.isMarked(url) {
                 result.alreadyNamed += 1
                 continue
             }
-            let components = url.standardizedFileURL.pathComponents
-            let subfolder = components.dropFirst(rootComponents).dropLast().joined(separator: "/")
             result.files.append(.init(url: url, kind: kind, subfolder: subfolder))
         }
         result.files.sort { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending }

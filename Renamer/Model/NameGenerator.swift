@@ -35,6 +35,7 @@ nonisolated enum NamingError: LocalizedError {
     case nothingToRead
     case declined
     case noUsableName
+    case cannotOpen
 
     var errorDescription: String? {
         switch self {
@@ -42,13 +43,14 @@ nonisolated enum NamingError: LocalizedError {
         case .nothingToRead: "Nothing in the file to base a name on."
         case .declined: "Apple Intelligence declined to describe this file."
         case .noUsableName: "The model didn't come back with a usable name."
+        case .cannotOpen: "macOS can't open this kind of file, so there is nothing to name it from."
         }
     }
 
     /// True when the file is simply left alone rather than something having gone wrong.
     var isSkip: Bool {
         switch self {
-        case .nothingToRead, .declined: true
+        case .nothingToRead, .declined, .cannotOpen: true
         case .modelUnavailable, .noUsableName: false
         }
     }

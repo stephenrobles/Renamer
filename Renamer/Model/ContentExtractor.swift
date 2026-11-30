@@ -56,7 +56,7 @@ nonisolated enum ContentExtractor {
         case .document:
             await readDocument(url, into: &content)
         case .media:
-            await readMedia(url, into: &content)
+            try await readMedia(url, into: &content)
         }
         content.text = tidy(content.text)
         return content
@@ -222,7 +222,7 @@ nonisolated enum ContentExtractor {
 
     // MARK: - Audio and video
 
-    private static func readMedia(_ url: URL, into content: inout FileContent) async {
+    private static func readMedia(_ url: URL, into content: inout FileContent) async throws {
         let asset = AVURLAsset(url: url)
         if let metadata = try? await asset.load(.commonMetadata) {
             let fields: [(AVMetadataIdentifier, String)] = [
@@ -245,7 +245,19 @@ nonisolated enum ContentExtractor {
         }
 
         let duration = (try? await asset.load(.duration).seconds) ?? 0
-        guard let videoTracks = try? await asset.loadTracks(withMediaType: .video), !videoTracks.isEmpty else { return }
+        guard let videoTracks = try? await asset.loadTracks(withMediaType: .video), !videoTracks.isEmpty else {
+            // A format AVFoundation cannot open (MKV, for one) may still have a Quick Look
+            // preview, if an app that plays it is installed.
+            if content.transcript.isEmpty, content.hints.isEmpty, let preview = await quickLookImage(url) {
+                content.image = preview
+                content.text = await recognizeText(in: preview)
+            }
+            // No audio either: the system cannot decode the file at all. Say so, rather than
+            // leaving it looking like a recording with nothing in it.
+            let hasAudio = ((try? await asset.loadTracks(withMediaType: .audio)) ?? []).isEmpty == false
+            if !hasAudio, !content.hasSubstance { throw NamingError.cannotOpen }
+            return
+        }
 
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true

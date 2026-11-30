@@ -7,6 +7,7 @@ struct RenameFolderView: View {
     @Bindable private var settings = AppSettings.shared
     @State private var isDropTargeted = false
     @State private var isConfirmingRename = false
+    @State private var isShowingLeftOut = false
 
     var body: some View {
         Group {
@@ -136,6 +137,13 @@ struct RenameFolderView: View {
                 Spacer()
             case .ready:
                 Text(summary).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                if batch.unsupportedCount > 0 {
+                    Button("\(batch.unsupportedCount) not read") { isShowingLeftOut = true }
+                        .buttonStyle(.link)
+                        .font(.callout)
+                        .help("Show the files Renamer is leaving alone, and why")
+                        .popover(isPresented: $isShowingLeftOut, arrowEdge: .top) { LeftOutList(files: batch.leftOut, total: batch.unsupportedCount) }
+                }
                 Spacer()
                 Button(settings.previewFirst ? "Suggest Names" : "Rename \(fileCount(batch.items.count))") {
                     if settings.previewFirst { batch.start() } else { isConfirmingRename = true }
@@ -181,8 +189,7 @@ struct RenameFolderView: View {
     private var summary: String {
         var parts = [fileCount(batch.items.count) + " to rename"]
         if batch.alreadyNamedCount > 0 { parts.append("\(batch.alreadyNamedCount) already named") }
-        if batch.unsupportedCount > 0 { parts.append("\(batch.unsupportedCount) not read") }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: " · ") + (batch.unsupportedCount > 0 ? " ·" : "")
     }
 
     private var finishedSummary: String {
@@ -198,6 +205,46 @@ struct RenameFolderView: View {
 
     private func fileCount(_ count: Int) -> String {
         count == 1 ? "1 file" : "\(count) files"
+    }
+}
+
+/// The files in the folder that are not offered for renaming, each with the reason.
+private struct LeftOutList: View {
+    let files: [BatchRenamer.LeftOut]
+    let total: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Left as they are").font(.headline)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(files) { file in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(file.subfolder.isEmpty ? file.name : file.subfolder + "/" + file.name)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Text(reason(file.reason))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if total > files.count {
+                        Text("and \(total - files.count) more").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: 260)
+        }
+        .padding(14)
+        .frame(width: 340)
+    }
+
+    private func reason(_ reason: BatchRenamer.LeftOut.Reason) -> String {
+        switch reason {
+        case .switchedOff(let kind): "Switched off in Naming: \(kind.label)."
+        case .unknownKind: "Not a kind of file Renamer reads."
+        }
     }
 }
 

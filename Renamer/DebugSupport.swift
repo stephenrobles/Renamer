@@ -101,6 +101,7 @@ enum DebugSupport {
         for item in batch.items {
             lines.append("  [\(item.status)] \(item.subfolder.isEmpty ? "" : item.subfolder + "/")\(item.originalName) -> \(item.proposedBase)")
         }
+        lines.append("left out: " + batch.leftOut.map { "\($0.name) [\($0.reason)]" }.joined(separator: "; "))
         lines.append("watched: " + watcher.folders.map { "\($0.path) enabled=\($0.isEnabled) sub=\($0.includeSubfolders) bookmark=\($0.bookmark != nil)" }.joined(separator: "; "))
         lines.append("activity:")
         for entry in watcher.activity {
