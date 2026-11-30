@@ -1,6 +1,6 @@
 # Renamer — App Store listing
 
-The listing for 1.0.1 (the first version on the store; 1.0 was withdrawn from review and replaced), kept here as the source of truth. Uploaded by `Tools/appstore.mjs`
+The listing for 1.0.2 (the first version on the store; 1.0 and 1.0.1 were withdrawn from review and replaced), kept here as the source of truth. Uploaded by `Tools/appstore.mjs`
 (metadata, screenshots, build attachment, submission). The app record itself has to be created
 by hand in App Store Connect (My Apps › + › New App: macOS, bundle ID fm.beard.Renamer, SKU
 Renamer); the API cannot do that.
@@ -25,7 +25,7 @@ Renamer); the API cannot do that.
 - **Marketing URL:** https://beard.fm/app/renamer/
 - **App privacy:** Data Not Collected
 
-## Version Information (1.0.1)
+## Version Information (1.0.2)
 
 **Promotional text (170):**
 Turn IMG_4417 and scan0042 into names you can find. Renamer reads each file on your Mac with Apple Intelligence and names it for what's inside. Nothing leaves your Mac.
