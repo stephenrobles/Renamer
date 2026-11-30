@@ -156,11 +156,16 @@ nonisolated enum ContentExtractor {
 
     // MARK: - Documents
 
+    /// Formats that are read through their Quick Look preview rather than as text.
+    private static let previewOnly: Set<String> = [
+        "pages", "numbers", "key", "ppt", "pptx", "pptm", "pps", "ppsx", "odp", "xls", "xlsx", "xlsm", "ods",
+        "webarchive", "epub", "docm", "dotx",
+    ]
+
     private static func readDocument(_ url: URL, into content: inout FileContent) async {
-        switch url.pathExtension.lowercased() {
-        case "txt", "text", "md", "markdown":
-            content.text = readPlainText(url)
-        case "csv", "tsv":
+        let ext = url.pathExtension.lowercased()
+        switch ext {
+        case "csv", "tsv", "tab":
             content.text = readPlainText(url)
             // Rows of values read as noise to the model unless it knows they are a table.
             if let header = content.text.split(whereSeparator: \.isNewline).first {
@@ -176,8 +181,29 @@ nonisolated enum ContentExtractor {
             if let attributed = try? NSAttributedString(url: url, options: [:], documentAttributes: nil) {
                 content.text = attributed.string
             }
+        case "srt", "vtt", "sbv", "sub", "ass", "ssa", "smi", "sami", "ttml", "dfxp", "lrc":
+            content.text = spokenLines(in: readPlainText(url, bytes: 120_000), format: ext)
+            if !content.text.isEmpty {
+                content.hints.append(ext == "lrc" ? "The file holds the lyrics of a song, line by line."
+                                                  : "The file holds subtitles: the words spoken in a video or recording.")
+            }
+        case "eml", "emlx":
+            readEmail(url, into: &content)
+        case "ics":
+            let lines = unfolded(readPlainText(url))
+            content.hints.append("The file is a calendar event or set of events.")
+            content.text = lines.filter { $0.hasPrefix("SUMMARY") || $0.hasPrefix("LOCATION") || $0.hasPrefix("DESCRIPTION") || $0.hasPrefix("DTSTART") }
+                .map(valueOfProperty).joined(separator: "\n")
+        case "vcf":
+            let lines = unfolded(readPlainText(url))
+            content.hints.append("The file is a contact card or set of contact cards.")
+            content.text = lines.filter { $0.hasPrefix("FN") || $0.hasPrefix("ORG") || $0.hasPrefix("TITLE") }
+                .map(valueOfProperty).joined(separator: "\n")
+        case "opml", "fb2":
+            content.text = strippingTags(readPlainText(url, bytes: 200_000))
         default:
-            break
+            // Every other document format on the list is plain writing.
+            if !previewOnly.contains(ext) { content.text = readPlainText(url) }
         }
         // iWork, Office slides and sheets, ebooks, and anything the readers above came back
         // empty for: use the Quick Look preview of the first page.
@@ -187,11 +213,83 @@ nonisolated enum ContentExtractor {
         }
     }
 
+    /// The words in a subtitle, caption or lyrics file, without cue numbers, timings and styling.
+    static func spokenLines(in text: String, format: String) -> String {
+        var lines: [String] = []
+        switch format {
+        case "ass", "ssa":
+            // "Dialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,The words" — the text is the tenth field.
+            for line in text.split(whereSeparator: \.isNewline) where line.hasPrefix("Dialogue:") {
+                let fields = line.split(separator: ",", maxSplits: 9, omittingEmptySubsequences: false)
+                if fields.count == 10 { lines.append(String(fields[9])) }
+            }
+        case "smi", "sami", "ttml", "dfxp":
+            return strippingTags(text)
+        default:
+            for raw in text.split(whereSeparator: \.isNewline) {
+                let line = raw.trimmingCharacters(in: .whitespaces)
+                if line.isEmpty || line.contains("-->") || line.allSatisfy(\.isNumber) { continue }
+                if line == "WEBVTT" || line.hasPrefix("NOTE") || line.hasPrefix("STYLE") || line.hasPrefix("Kind:") || line.hasPrefix("Language:") { continue }
+                // SubViewer cue times ("0:00:01.000,0:00:04.000") and MicroDVD frames ("{10}{50}").
+                if line.range(of: #"^\d+:\d\d:\d\d[.,]\d+,\d+:\d\d:\d\d[.,]\d+$"#, options: .regularExpression) != nil { continue }
+                lines.append(line)
+            }
+        }
+        // Inline styling: <i>…</i>, {\an8}, {10}{50}, and LRC's [00:12.34] time tags.
+        let joined = lines.joined(separator: "\n")
+        return joined.replacingOccurrences(of: #"<[^>]+>|\{[^}]*\}|\[[0-9:.]+\]|\\N"#, with: " ", options: .regularExpression)
+    }
+
+    /// A saved email: who it is from and its subject, then the start of the body.
+    private static func readEmail(_ url: URL, into content: inout FileContent) {
+        let raw = readPlainText(url, bytes: 120_000)
+        let parts = raw.components(separatedBy: "\n\n")
+        let headers = unfolded(parts.first ?? "")
+        content.hints.append("The file is a saved email.")
+        for (prefix, label) in [("Subject:", "Subject"), ("From:", "From"), ("Date:", "Sent")] {
+            if let line = headers.first(where: { $0.lowercased().hasPrefix(prefix.lowercased()) }) {
+                let value = line.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+                // Encoded-word subjects ("=?UTF-8?B?…?=") mean nothing to the model.
+                if !value.isEmpty, !value.contains("=?") { content.hints.append("\(label): \(value.prefix(200))") }
+            }
+        }
+        let body = parts.dropFirst().joined(separator: "\n\n")
+        // Skip bodies that are still transfer-encoded; the headers carry the name then.
+        if body.range(of: #"(?m)^[A-Za-z0-9+/=]{60,}$"#, options: .regularExpression) == nil {
+            content.text = strippingTags(body)
+        }
+    }
+
+    /// iCalendar, vCard and mail headers wrap long values onto lines that start with a space.
+    private static func unfolded(_ text: String) -> [String] {
+        var lines: [String] = []
+        for raw in text.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false) {
+            if let first = raw.first, first == " " || first == "\t", !lines.isEmpty {
+                lines[lines.count - 1] += raw.dropFirst()
+            } else {
+                lines.append(String(raw))
+            }
+        }
+        return lines
+    }
+
+    /// "SUMMARY;LANGUAGE=en:Team offsite" → "Summary: Team offsite".
+    private static func valueOfProperty(_ line: String) -> String {
+        guard let colon = line.firstIndex(of: ":") else { return line }
+        let name = line[..<colon].split(separator: ";").first.map(String.init) ?? ""
+        let labels = ["SUMMARY": "Event", "LOCATION": "Where", "DESCRIPTION": "Notes", "DTSTART": "Starts", "FN": "Name", "ORG": "Organization", "TITLE": "Title"]
+        let value = line[line.index(after: colon)...].replacingOccurrences(of: "\\n", with: " ").replacingOccurrences(of: "\\,", with: ",")
+        return "\(labels[name] ?? name): \(value)"
+    }
+
     private static func readPlainText(_ url: URL, bytes: Int = 48_000) -> String {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return "" }
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: bytes), !data.isEmpty else { return "" }
         if let utf8 = String(data: data, encoding: .utf8) { return utf8 }
+        let hasUTF16Mark = data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF])
+        // Binary data under a text extension (a VobSub ".sub", say) is not something to read.
+        if !hasUTF16Mark, data.prefix(4096).contains(0) { return "" }
         var converted: NSString?
         NSString.stringEncoding(for: data, encodingOptions: nil, convertedString: &converted, usedLossyConversion: nil)
         return (converted as String?) ?? String(decoding: data, as: UTF8.self)

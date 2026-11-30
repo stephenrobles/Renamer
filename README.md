@@ -39,7 +39,7 @@ found in them.
 | --- | --- |
 | Images | The picture itself, plus any text in it (Vision OCR). EXIF capture date for the date option. |
 | PDFs | The text of the first pages; for a scan, the first page as a picture plus OCR. |
-| Documents | `txt` `md` `rtf` `doc` `docx` `odt` `csv` `tsv` `html` as text; Pages, Numbers, Keynote, PowerPoint, Excel, EPUB and web archives from their Quick Look preview. |
+| Documents | Text, Markdown and other markup (`rst` `adoc` `org` `tex` …), RTF, Word, CSV and HTML as text; subtitles, captions and lyrics (`srt` `vtt` `sbv` `ass` `sub` `lrc` …) from their words, without the timings; saved emails, calendar and contact files from their headers and fields; Pages, Numbers, Keynote, PowerPoint, Excel, EPUB and web archives from their Quick Look preview. The full list is in `FileKind.swift`. |
 | Audio & Video | What is said in the first 90 seconds (on-device speech recognition), embedded title/artist/album tags, and for video a frame from a little way in. A file with a title tag is not listened to. |
 
 Everything else is left alone, on purpose: apps, archives, source code and configuration files

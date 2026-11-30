@@ -24,7 +24,7 @@ nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable, Codable
         switch self {
         case .image: "Photos, screenshots and graphics, named from what they show and any text in them."
         case .pdf: "Named from their text, or from the first page when it is a scan."
-        case .document: "Text, Markdown, RTF, Word, Pages, Keynote, Numbers, Excel, PowerPoint, CSV and web pages."
+        case .document: "Text, Markdown, RTF, Word, Pages, Keynote, Numbers, Excel, PowerPoint, CSV, subtitles, email and web pages."
         case .media: "Recordings are named from what is said in them, video also from a frame, and tagged music from its tags."
         }
     }
@@ -41,8 +41,16 @@ nonisolated enum FileKind: String, CaseIterable, Identifiable, Sendable, Codable
     /// Document types are an explicit list on purpose. Source code, configuration files and the
     /// like are text too, but renaming them breaks whatever refers to them.
     private static let documentExtensions: Set<String> = [
-        "txt", "text", "md", "markdown", "rtf", "doc", "docx", "odt", "pages", "numbers", "key",
-        "ppt", "pptx", "xls", "xlsx", "csv", "tsv", "html", "htm", "webarchive", "epub",
+        // Plain writing and markup people read as documents.
+        "txt", "text", "md", "markdown", "mdown", "mkd", "mkdn", "rst", "adoc", "asciidoc", "org", "textile",
+        "tex", "latex", "wiki", "nfo", "fountain", "taskpaper", "opml",
+        // Subtitles, captions and lyrics.
+        "srt", "vtt", "sbv", "ass", "ssa", "sub", "smi", "sami", "ttml", "dfxp", "lrc",
+        // Word processing, slides and spreadsheets.
+        "rtf", "doc", "docx", "docm", "dotx", "odt", "pages", "numbers", "key", "ppt", "pptx", "pptm", "pps", "ppsx",
+        "odp", "xls", "xlsx", "xlsm", "ods", "csv", "tsv", "tab",
+        // Web pages, books, mail, calendar and contacts.
+        "html", "htm", "webarchive", "epub", "fb2", "eml", "emlx", "ics", "vcf",
     ]
 
     /// Audio and video formats macOS has no type for (it cannot play them), so that they are
