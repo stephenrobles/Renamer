@@ -11,6 +11,9 @@ nonisolated struct WatchedFolder: Codable, Identifiable, Hashable, Sendable {
     var includeSubfolders = false
     /// Security-scoped bookmark so the sandboxed app can keep using the folder after relaunch.
     var bookmark: Data?
+    /// This folder's own naming rules. Nil, as for every folder saved before 1.1, means it
+    /// follows the Naming pane.
+    var rules: FolderRules?
 
     var url: URL { URL(fileURLWithPath: path) }
     var displayName: String { FileManager.default.displayName(atPath: path) }
@@ -149,6 +152,18 @@ final class FolderWatcher {
         } else {
             stopSession(id)
         }
+    }
+
+    /// The rules a folder is renamed by: its own if it has them, otherwise the Naming pane's.
+    func rules(for id: UUID) -> FolderRules {
+        folders.first { $0.id == id }?.rules ?? settings.standardRules
+    }
+
+    /// Gives a folder its own rules, or with nil puts it back on the Naming pane's. Takes effect
+    /// for the next file that arrives; nothing already in the folder is touched.
+    func setRules(_ id: UUID, _ rules: FolderRules?) {
+        guard let index = folders.firstIndex(where: { $0.id == id }), folders[index].rules != rules else { return }
+        folders[index].rules = rules
     }
 
     func setIncludeSubfolders(_ id: UUID, _ include: Bool) {
@@ -309,7 +324,7 @@ final class FolderWatcher {
         if components.count > 1, Self.isInsidePackage(root: session.root, components: components.dropLast()) { return }
 
         let url = URL(fileURLWithPath: path)
-        guard let kind = FileKind.of(url), settings.enabledKinds.contains(kind) else {
+        guard let kind = FileKind.of(url), rules(for: folderID).kinds.contains(kind) else {
             // Not something Renamer names. Remember it so it is never looked at again.
             knownPaths.insert(path)
             knownIDs.insert(id)
@@ -409,7 +424,7 @@ final class FolderWatcher {
         let token = ProcessInfo.processInfo.beginActivity(options: [.userInitiated], reason: "Renaming a file in a watched folder")
         defer { ProcessInfo.processInfo.endActivity(token) }
 
-        let options = settings.namingOptions
+        let options = rules(for: folderID).options
         do {
             let suggested = try await RenameEngine.suggestBaseName(for: url, kind: kind, options: options)
             let base = RenameEngine.uniqueBase(suggested, for: url, separator: options.style.separator)

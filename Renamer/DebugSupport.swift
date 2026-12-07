@@ -17,6 +17,8 @@ import QuartzCore
 ///
 /// - `--appearance light|dark` and `--pretend-home <dir>` (show that folder as `~`), for
 ///   staging screenshots.
+/// - `--self-test`: run the logic checks in `runSelfTestIfAsked()` and exit; run the executable
+///   directly (`Renamer.app/Contents/MacOS/Renamer --self-test`) to see the output.
 /// - `--reset`: forget watched folders, history and settings, then quit.
 ///
 /// Settings can be overridden the usual way, e.g. `-previewFirst NO -nameStyle hyphens`.
@@ -31,6 +33,50 @@ enum DebugSupport {
         let arguments = CommandLine.arguments
         guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return nil }
         return arguments[index + 1]
+    }
+
+    /// `Renamer --self-test`: checks the logic that has no window to click (saved data from older
+    /// versions, rule resolution, name formatting), prints one line per check and exits with the
+    /// number of failures. Runs before anything else in the app starts.
+    static func runSelfTestIfAsked() {
+        guard CommandLine.arguments.contains("--self-test") else { return }
+        var failures = 0
+        func check(_ name: String, _ passed: Bool) {
+            print(passed ? "PASS" : "FAIL", name)
+            if !passed { failures += 1 }
+        }
+        let decoder = JSONDecoder()
+
+        // A watched-folder list exactly as 1.0.x saved it: no "rules" key.
+        let saved = #"[{"id":"0E2B6C3A-0F0B-4B1C-9E54-2B5C1A7D9F10","path":"/Users/someone/Downloads","isEnabled":true,"includeSubfolders":false}]"#
+        let old = try? decoder.decode([WatchedFolder].self, from: Data(saved.utf8))
+        check("1.0.x watched folders still load", old?.count == 1 && old?.first?.path == "/Users/someone/Downloads")
+        check("a folder saved before 1.1 follows the Naming pane", old?.first?.rules == nil)
+
+        // Rules round-trip, and survive missing or unknown values.
+        let own = FolderRules(style: .hyphens, length: .short, date: .start, customInstructions: "Start with the vendor", kinds: [.pdf])
+        let encoded = try? JSONEncoder().encode(own)
+        check("rules round-trip", encoded.flatMap { try? decoder.decode(FolderRules.self, from: $0) } == own)
+        let partial = try? decoder.decode(FolderRules.self, from: Data(#"{"style":"underscores"}"#.utf8))
+        check("missing rule fields fall back to the standard ones", partial == FolderRules(style: .underscores))
+        let odd = try? decoder.decode(FolderRules.self, from: Data(#"{"style":"zigzag","kinds":["pdf","hologram"]}"#.utf8))
+        check("unknown values are dropped, not fatal", odd?.style == .title && odd?.kinds == [.pdf])
+
+        var folder = WatchedFolder(path: "/tmp/x")
+        folder.rules = own
+        let again = (try? JSONEncoder().encode([folder])).flatMap { try? decoder.decode([WatchedFolder].self, from: $0) }
+        check("a folder keeps its own rules across a save", again?.first?.rules == own)
+
+        // The same model reply, named by two different sets of rules.
+        let reply = "Invoice from Acme Plumbing LLC"
+        let date = Date(timeIntervalSince1970: 1_790_000_000)
+        check("standard rules name in Title Case", NameFormatter.baseName(from: reply, fileExtension: "pdf", options: FolderRules().options, date: date) == "Invoice From Acme Plumbing LLC")
+        let hyphenated = NameFormatter.baseName(from: reply, fileExtension: "pdf", options: own.options, date: date)
+        check("a folder's own rules shape the name", hyphenated?.hasSuffix("-invoice-from-acme-plumbing-llc") == true && hyphenated?.first?.isNumber == true)
+        check("the summary names what differs", own.summary == "lowercase-with-hyphens · Short · date first · own instructions · PDFs only")
+
+        print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
+        exit(Int32(failures))
     }
 
     static func start() {
@@ -48,8 +94,19 @@ enum DebugSupport {
             let watcher = FolderWatcher.shared
             watcher.add(URL(fileURLWithPath: arguments[index + 1], isDirectory: true))
             if arguments.contains("--watch-subfolders"), let folder = watcher.folders.last { watcher.setIncludeSubfolders(folder.id, true) }
+            // `--watch <dir> --rules '{"style":"hyphens","date":"start"}'`: the JSON right after a
+            // folder gives that folder its own naming rules.
+            if index + 3 < arguments.count, arguments[index + 2] == "--rules", let folder = watcher.folders.last,
+               let rules = try? JSONDecoder().decode(FolderRules.self, from: Data(arguments[index + 3].utf8)) {
+                watcher.setRules(folder.id, rules)
+            }
         }
         if let tab = value(after: "--tab").flatMap(AppNavigation.Tab.init) { AppNavigation.shared.tab = tab }
+        // `--edit-folder`: open the settings sheet of the last watched folder, for a snapshot.
+        if arguments.contains("--edit-folder"), let folder = FolderWatcher.shared.folders.last {
+            AppNavigation.shared.tab = .watch
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { AppNavigation.shared.folderBeingEdited = folder.id }
+        }
         switch value(after: "--appearance") {
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -102,7 +159,7 @@ enum DebugSupport {
             lines.append("  [\(item.status)] \(item.subfolder.isEmpty ? "" : item.subfolder + "/")\(item.originalName) -> \(item.proposedBase)")
         }
         lines.append("left out: " + batch.leftOut.map { "\($0.name) [\($0.reason)]" }.joined(separator: "; "))
-        lines.append("watched: " + watcher.folders.map { "\($0.path) enabled=\($0.isEnabled) sub=\($0.includeSubfolders) bookmark=\($0.bookmark != nil)" }.joined(separator: "; "))
+        lines.append("watched: " + watcher.folders.map { "\($0.path) enabled=\($0.isEnabled) sub=\($0.includeSubfolders) bookmark=\($0.bookmark != nil) rules=\($0.rules?.summary ?? "standard")" }.joined(separator: "; "))
         lines.append("activity:")
         for entry in watcher.activity {
             lines.append("  [\(entry.status)] \(entry.originalName) -> \(entry.newName ?? "-")")
@@ -114,6 +171,9 @@ enum DebugSupport {
             try? items.joined(separator: "\n").write(to: directory.appendingPathComponent("toolbar.txt"), atomically: true, encoding: .utf8)
         }
         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.title == "Renamer" }) else { return }
+        if let sheet = window.attachedSheet, let data = Self.viewImage(sheet, scale: 2) {
+            try? data.write(to: directory.appendingPathComponent(name + "-sheet@2x.png"), options: .atomic)
+        }
         let file = directory.appendingPathComponent(name + ".png")
         if let data = Self.viewImage(window, scale: 2) {
             try? data.write(to: directory.appendingPathComponent(name + "@2x.png"), options: .atomic)

@@ -1,7 +1,7 @@
 import Foundation
 
 /// How the words of a generated name are joined and capitalised.
-nonisolated enum NameStyle: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum NameStyle: String, CaseIterable, Identifiable, Sendable, Codable {
     case title
     case sentence
     case hyphens
@@ -27,7 +27,7 @@ nonisolated enum NameStyle: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-nonisolated enum NameLength: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum NameLength: String, CaseIterable, Identifiable, Sendable, Codable {
     case short
     case medium
     case long
@@ -52,7 +52,7 @@ nonisolated enum NameLength: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// Where the file's date goes in the new name, if anywhere.
-nonisolated enum DatePlacement: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum DatePlacement: String, CaseIterable, Identifiable, Sendable, Codable {
     case none
     case start
     case end
@@ -75,6 +75,73 @@ nonisolated struct NamingOptions: Sendable, Equatable {
     var length: NameLength = .medium
     var date: DatePlacement = .none
     var customInstructions = ""
+}
+
+/// How the files in one place are named and which kinds of file are touched there. The Naming
+/// pane edits the app-wide rules; a watched folder can carry rules of its own instead.
+nonisolated struct FolderRules: Codable, Equatable, Hashable, Sendable {
+    var style: NameStyle = .title
+    var length: NameLength = .medium
+    var date: DatePlacement = .none
+    var customInstructions = ""
+    var kinds: Set<FileKind> = Set(FileKind.allCases)
+
+    init(style: NameStyle = .title, length: NameLength = .medium, date: DatePlacement = .none,
+         customInstructions: String = "", kinds: Set<FileKind> = Set(FileKind.allCases)) {
+        self.style = style
+        self.length = length
+        self.date = date
+        self.customInstructions = customInstructions
+        self.kinds = kinds
+    }
+
+    /// Saved rules from an older or newer version keep working: anything missing or not
+    /// understood falls back to the standard choice instead of losing the folder.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        style = (try? container.decode(NameStyle.self, forKey: .style)) ?? .title
+        length = (try? container.decode(NameLength.self, forKey: .length)) ?? .medium
+        date = (try? container.decode(DatePlacement.self, forKey: .date)) ?? .none
+        customInstructions = (try? container.decode(String.self, forKey: .customInstructions)) ?? ""
+        if let names = try? container.decode([String].self, forKey: .kinds) {
+            kinds = Set(names.compactMap(FileKind.init))
+        } else {
+            kinds = Set(FileKind.allCases)
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(style, forKey: .style)
+        try container.encode(length, forKey: .length)
+        try container.encode(date, forKey: .date)
+        try container.encode(customInstructions, forKey: .customInstructions)
+        try container.encode(kinds.map(\.rawValue).sorted(), forKey: .kinds)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case style, length, date, customInstructions, kinds
+    }
+
+    var options: NamingOptions {
+        NamingOptions(style: style, length: length, date: date, customInstructions: customInstructions)
+    }
+
+    /// One line for the folder list: "lowercase-with-hyphens · Short · date first · PDFs only".
+    var summary: String {
+        var parts = [style.label, length.label]
+        switch date {
+        case .none: break
+        case .start: parts.append("date first")
+        case .end: parts.append("date last")
+        }
+        if !customInstructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { parts.append("own instructions") }
+        if kinds.count < FileKind.allCases.count {
+            let names = FileKind.allCases.filter(kinds.contains).map(\.label)
+            parts.append(names.isEmpty ? "no files" : names.joined(separator: ", ") + " only")
+        }
+        return parts.joined(separator: " · ")
+    }
 }
 
 /// Turns whatever the model replied into a clean file name. The model supplies the words; the

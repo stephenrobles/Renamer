@@ -17,7 +17,8 @@ One window, four panes:
 - **Watch Folders.** Add folders (Downloads, a screenshots folder) and every file that arrives
   in them is renamed automatically, including files that turned up while Renamer wasn't running,
   with an optional notification and a Recent Activity list where each rename can be undone. Each
-  folder has its own *Subfolders* checkbox.
+  folder has its own *Subfolders* checkbox, and can have its own naming (the sliders button):
+  until it does, it follows the Naming pane.
 - **Naming.** Style (Title Case, Sentence case, lowercase-with-hyphens,
   lowercase_with_underscores), length, an optional `yyyy-MM-dd` date at the start or end, free
   text instructions passed to the model with every file, and which kinds of file to rename.
@@ -79,6 +80,10 @@ the next start is a fresh one.
 - `Model/BatchRenamer.swift`, `FolderWatcher.swift`: the two ways in.
 - `Model/SpeechReader.swift`: hears the opening of a recording with `SpeechAnalyzer`.
 - `Model/AppUpdater.swift`: Sparkle in the direct build, a stub in the App Store build.
+- `FolderRules` (in `NameStyle.swift`): one set of naming choices. The Naming pane edits the
+  app-wide set (`AppSettings.standardRules`); a `WatchedFolder` may carry its own, and
+  `FolderWatcher.rules(for:)` picks between them. Folders saved before 1.1 have none and so
+  follow the Naming pane, with no migration step.
 - `Views/`: the four panes. `RenamerApp.swift`: the window, the menu bar item, menu commands,
   the Dock icon policy and the app delegate.
 
@@ -115,7 +120,9 @@ The App Store screenshots and the site's hero image are composed by `swift Tools
 from the window pictures in `AppStore/windows/`.
 
 Debug builds take launch flags for testing without clicking through open panels; see
-`Renamer/DebugSupport.swift`. For example, to preview names for a folder and write a picture of
+`Renamer/DebugSupport.swift`. `Renamer.app/Contents/MacOS/Renamer --self-test` runs the logic
+checks (saved data from older versions, rule resolution, name formatting) and exits with the
+number of failures. For example, to preview names for a folder and write a picture of
 the window and a dump of the app's state every second:
 
 ```

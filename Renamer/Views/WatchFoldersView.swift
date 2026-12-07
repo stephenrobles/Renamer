@@ -7,6 +7,7 @@ struct WatchFoldersView: View {
     private var watcher: FolderWatcher { .shared }
     private var history: RenameHistory { .shared }
     @State private var undoError: String?
+    @Bindable private var navigation = AppNavigation.shared
 
     var body: some View {
         Form {
@@ -56,6 +57,9 @@ struct WatchFoldersView: View {
             if !folders.isEmpty, settings.notifyOnRename { Notifier.requestAuthorization() }
             return !folders.isEmpty
         }
+        .sheet(isPresented: Binding(get: { navigation.folderBeingEdited != nil }, set: { if !$0 { navigation.folderBeingEdited = nil } })) {
+            if let id = navigation.folderBeingEdited { FolderRulesSheet(folderID: id) }
+        }
         .alert("Couldn't Undo", isPresented: Binding(get: { undoError != nil }, set: { if !$0 { undoError = nil } })) {
             Button("OK") { undoError = nil }
         } message: {
@@ -74,6 +78,12 @@ struct WatchFoldersView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                if let rules = folder.rules {
+                    Text("Own naming: \(rules.summary)")
+                        .font(.caption)
+                        .foregroundStyle(.tint)
+                        .lineLimit(2)
+                }
                 if !folder.exists {
                     Label("Folder not found", systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
@@ -85,6 +95,14 @@ struct WatchFoldersView: View {
                 .toggleStyle(.checkbox)
                 .controlSize(.small)
                 .help("Also rename files that arrive in folders inside this one")
+            Button {
+                navigation.folderBeingEdited = folder.id
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+            }
+            .buttonStyle(.borderless)
+            .help("Naming for this folder")
+            .accessibilityLabel("Naming for \(folder.displayName)")
             Button {
                 watcher.remove(folder.id)
             } label: {

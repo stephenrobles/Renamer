@@ -30,6 +30,19 @@ final class AppSettings {
         NamingOptions(style: style, length: length, date: date, customInstructions: customInstructions)
     }
 
+    /// The Naming pane's choices as one value: what Rename Folder uses, and every watched
+    /// folder that has no rules of its own.
+    var standardRules: FolderRules {
+        get { FolderRules(style: style, length: length, date: date, customInstructions: customInstructions, kinds: enabledKinds) }
+        set {
+            if style != newValue.style { style = newValue.style }
+            if length != newValue.length { length = newValue.length }
+            if date != newValue.date { date = newValue.date }
+            if customInstructions != newValue.customInstructions { customInstructions = newValue.customInstructions }
+            if enabledKinds != newValue.kinds { enabledKinds = newValue.kinds }
+        }
+    }
+
     private let defaults = UserDefaults.standard
 
     private enum Keys {

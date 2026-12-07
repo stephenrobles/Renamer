@@ -8,6 +8,12 @@ struct RenamerApp: App {
     private let navigation = AppNavigation.shared
     private let updater = AppUpdater.shared
 
+    init() {
+        #if DEBUG
+        DebugSupport.runSelfTestIfAsked()
+        #endif
+    }
+
     var body: some Scene {
         Window("Renamer", id: "main") {
             ContentView()
@@ -145,6 +151,8 @@ final class AppNavigation {
     }
 
     var tab: Tab = .rename
+    /// The watched folder whose settings sheet is open, if any.
+    var folderBeingEdited: UUID?
     /// Bumped to ask the scene to bring the window back.
     private(set) var windowRequests = 0
 
