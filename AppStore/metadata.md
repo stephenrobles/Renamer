@@ -1,6 +1,6 @@
 # Renamer — App Store listing
 
-The listing for 1.0.3 (the first version on the store; 1.0 to 1.0.2 were withdrawn from review and replaced), kept here as the source of truth. Uploaded by `Tools/appstore.mjs`
+The listing for 1.1 (the first version on the store; 1.0 to 1.0.3 were withdrawn from review and replaced), kept here as the source of truth. Uploaded by `Tools/appstore.mjs`
 (metadata, screenshots, build attachment, submission). The app record itself has to be created
 by hand in App Store Connect (My Apps › + › New App: macOS, bundle ID fm.beard.Renamer, SKU
 Renamer); the API cannot do that.
@@ -25,7 +25,7 @@ Renamer); the API cannot do that.
 - **Marketing URL:** https://beard.fm/app/renamer/
 - **App privacy:** Data Not Collected
 
-## Version Information (1.0.3)
+## Version Information (1.1)
 
 **Promotional text (170):**
 Turn IMG_4417 and scan0042 into names you can find. Renamer reads each file on your Mac with Apple Intelligence and names it for what's inside. Nothing leaves your Mac.
@@ -45,6 +45,7 @@ WATCH YOUR FOLDERS
 • Add Downloads, your screenshots folder or any other, and new files are renamed as they arrive
 • Files that arrive while Renamer isn't running are renamed the next time it opens
 • Files that were already there are left alone, and so is anything you rename yourself
+• Give any folder its own naming: style, length, date, instructions and kinds of file
 • See what was renamed lately and undo any of it
 
 IT READS WHAT'S INSIDE
@@ -82,7 +83,8 @@ rename,file,batch,ai,organize,downloads,screenshot,pdf,scan,voice memo,folder,wa
   a banner explaining that and does nothing. To try it: choose Rename Folder, pick a folder with a
   few images or PDFs, click Suggest Names, then Rename, then Undo. Watch Folders adds folders
   (chosen through a standard Open panel and kept with security-scoped bookmarks) whose new arrivals
-  are renamed automatically. Settings has Open at Login, the Dock icon switch and the menu bar
+  are renamed automatically; the sliders button beside a watched folder gives it its own
+  naming rules. Settings has Open at Login, the Dock icon switch and the menu bar
   icon. Recordings are transcribed on-device with the Speech framework to
   name them. The app makes no network requests and collects no data.
 
