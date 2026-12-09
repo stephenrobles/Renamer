@@ -25,7 +25,7 @@ Renamer); the API cannot do that.
 - **Marketing URL:** https://beard.fm/app/renamer/
 - **App privacy:** Data Not Collected
 
-## Version Information (1.1)
+## Version Information (1.2)
 
 **Promotional text (170):**
 Turn IMG_4417 and scan0042 into names you can find. Renamer reads each file on your Mac with Apple Intelligence and names it for what's inside. Nothing leaves your Mac.
@@ -60,7 +60,7 @@ IT READS WHAT'S INSIDE
 NAMES THE WAY YOU LIKE THEM
 • Title Case, Sentence case, lowercase-with-hyphens or lowercase_with_underscores
 • Short, medium or long
-• Add the date at the start or the end
+• Add the date at the start or the end, as 2026-12-09 or compact 20261209
 • Give your own instructions, such as "Start invoices with the company name"
 
 CAREFUL BY DESIGN

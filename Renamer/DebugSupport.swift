@@ -75,6 +75,21 @@ enum DebugSupport {
         check("a folder's own rules shape the name", hyphenated?.hasSuffix("-invoice-from-acme-plumbing-llc") == true && hyphenated?.first?.isNumber == true)
         check("the summary names what differs", own.summary == "lowercase-with-hyphens · Short · date first · own instructions · PDFs only")
 
+        // 1.2: the compact ISO 8601 date (YYYYMMDD), and rules saved before it existed.
+        let day = DateComponents(calendar: Calendar(identifier: .gregorian), year: 2026, month: 12, day: 9, hour: 12).date!
+        check("ISO date stays the default", NameFormatter.dateStamp(day) == "2026-12-09")
+        check("compact date has no hyphens", NameFormatter.dateStamp(day, format: .compact) == "20261209")
+        var compact = FolderRules(style: .title, date: .start, dateFormat: .compact)
+        check("compact date leads a Title Case name", NameFormatter.baseName(from: reply, fileExtension: "pdf", options: compact.options, date: day) == "20261209 Invoice From Acme Plumbing LLC")
+        compact.style = .underscores
+        compact.date = .end
+        check("compact date ends an underscored name", NameFormatter.baseName(from: reply, fileExtension: "pdf", options: compact.options, date: day) == "invoice_from_acme_plumbing_llc_20261209")
+        check("compact date in the summary", compact.summary == "lowercase_with_underscores · Medium · YYYYMMDD last")
+        let before = try? decoder.decode(FolderRules.self, from: Data(#"{"style":"hyphens","date":"start","kinds":["pdf"]}"#.utf8))
+        check("rules saved by 1.1 keep the hyphenated date", before?.dateFormat == .iso && before?.date == .start)
+        let withFormat = FolderRules(date: .end, dateFormat: .compact)
+        check("date format round-trips", (try? JSONEncoder().encode(withFormat)).flatMap { try? decoder.decode(FolderRules.self, from: $0) } == withFormat)
+
         print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
         exit(Int32(failures))
     }

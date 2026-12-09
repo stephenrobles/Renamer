@@ -9,6 +9,7 @@ final class AppSettings {
     var style: NameStyle { didSet { defaults.set(style.rawValue, forKey: Keys.style) } }
     var length: NameLength { didSet { defaults.set(length.rawValue, forKey: Keys.length) } }
     var date: DatePlacement { didSet { defaults.set(date.rawValue, forKey: Keys.date) } }
+    var dateFormat: DateFormat { didSet { defaults.set(dateFormat.rawValue, forKey: Keys.dateFormat) } }
     var customInstructions: String { didSet { defaults.set(customInstructions, forKey: Keys.instructions) } }
     var enabledKinds: Set<FileKind> { didSet { defaults.set(enabledKinds.map(\.rawValue).sorted(), forKey: Keys.kinds) } }
 
@@ -27,17 +28,19 @@ final class AppSettings {
     var lastFolderBookmark: Data? { didSet { defaults.set(lastFolderBookmark, forKey: Keys.lastFolder) } }
 
     var namingOptions: NamingOptions {
-        NamingOptions(style: style, length: length, date: date, customInstructions: customInstructions)
+        NamingOptions(style: style, length: length, date: date, dateFormat: dateFormat, customInstructions: customInstructions)
     }
 
     /// The Naming pane's choices as one value: what Rename Folder uses, and every watched
     /// folder that has no rules of its own.
     var standardRules: FolderRules {
-        get { FolderRules(style: style, length: length, date: date, customInstructions: customInstructions, kinds: enabledKinds) }
+        get { FolderRules(style: style, length: length, date: date, dateFormat: dateFormat,
+                           customInstructions: customInstructions, kinds: enabledKinds) }
         set {
             if style != newValue.style { style = newValue.style }
             if length != newValue.length { length = newValue.length }
             if date != newValue.date { date = newValue.date }
+            if dateFormat != newValue.dateFormat { dateFormat = newValue.dateFormat }
             if customInstructions != newValue.customInstructions { customInstructions = newValue.customInstructions }
             if enabledKinds != newValue.kinds { enabledKinds = newValue.kinds }
         }
@@ -49,6 +52,7 @@ final class AppSettings {
         static let style = "nameStyle"
         static let length = "nameLength"
         static let date = "datePlacement"
+        static let dateFormat = "dateFormat"
         static let instructions = "customInstructions"
         static let kinds = "enabledKinds"
         static let subfolders = "includeSubfolders"
@@ -65,6 +69,7 @@ final class AppSettings {
         style = defaults.string(forKey: Keys.style).flatMap(NameStyle.init) ?? .title
         length = defaults.string(forKey: Keys.length).flatMap(NameLength.init) ?? .medium
         date = defaults.string(forKey: Keys.date).flatMap(DatePlacement.init) ?? .none
+        dateFormat = defaults.string(forKey: Keys.dateFormat).flatMap(DateFormat.init) ?? .iso
         customInstructions = defaults.string(forKey: Keys.instructions) ?? ""
         if let saved = defaults.stringArray(forKey: Keys.kinds) {
             enabledKinds = Set(saved.compactMap(FileKind.init))

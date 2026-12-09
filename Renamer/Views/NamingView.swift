@@ -41,6 +41,13 @@ struct NamingRulesEditor: View {
                     Text(placement.label).tag(placement)
                 }
             }
+            if rules.date != .none {
+                Picker("Date Format", selection: $rules.dateFormat) {
+                    ForEach(DateFormat.allCases) { format in
+                        Text("\(format.label)  (\(NameFormatter.dateStamp(Date(), format: format)))").tag(format)
+                    }
+                }
+            }
             LabeledContent("Example") {
                 Text(example)
                     .foregroundStyle(.secondary)

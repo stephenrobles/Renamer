@@ -68,12 +68,36 @@ nonisolated enum DatePlacement: String, CaseIterable, Identifiable, Sendable, Co
     }
 }
 
+/// How the date is written when one is added: ISO 8601 with hyphens, or its compact form.
+nonisolated enum DateFormat: String, CaseIterable, Identifiable, Sendable, Codable {
+    case iso
+    case compact
+
+    var id: String { rawValue }
+
+    /// The pattern as people know it, for the picker: "YYYY-MM-DD", "YYYYMMDD".
+    var label: String {
+        switch self {
+        case .iso: "YYYY-MM-DD"
+        case .compact: "YYYYMMDD"
+        }
+    }
+
+    var pattern: String {
+        switch self {
+        case .iso: "yyyy-MM-dd"
+        case .compact: "yyyyMMdd"
+        }
+    }
+}
+
 /// Everything that shapes a name, captured as a value so work off the main actor sees one
 /// consistent set of choices.
 nonisolated struct NamingOptions: Sendable, Equatable {
     var style: NameStyle = .title
     var length: NameLength = .medium
     var date: DatePlacement = .none
+    var dateFormat: DateFormat = .iso
     var customInstructions = ""
 }
 
@@ -83,14 +107,16 @@ nonisolated struct FolderRules: Codable, Equatable, Hashable, Sendable {
     var style: NameStyle = .title
     var length: NameLength = .medium
     var date: DatePlacement = .none
+    var dateFormat: DateFormat = .iso
     var customInstructions = ""
     var kinds: Set<FileKind> = Set(FileKind.allCases)
 
     init(style: NameStyle = .title, length: NameLength = .medium, date: DatePlacement = .none,
-         customInstructions: String = "", kinds: Set<FileKind> = Set(FileKind.allCases)) {
+         dateFormat: DateFormat = .iso, customInstructions: String = "", kinds: Set<FileKind> = Set(FileKind.allCases)) {
         self.style = style
         self.length = length
         self.date = date
+        self.dateFormat = dateFormat
         self.customInstructions = customInstructions
         self.kinds = kinds
     }
@@ -102,6 +128,7 @@ nonisolated struct FolderRules: Codable, Equatable, Hashable, Sendable {
         style = (try? container.decode(NameStyle.self, forKey: .style)) ?? .title
         length = (try? container.decode(NameLength.self, forKey: .length)) ?? .medium
         date = (try? container.decode(DatePlacement.self, forKey: .date)) ?? .none
+        dateFormat = (try? container.decode(DateFormat.self, forKey: .dateFormat)) ?? .iso
         customInstructions = (try? container.decode(String.self, forKey: .customInstructions)) ?? ""
         if let names = try? container.decode([String].self, forKey: .kinds) {
             kinds = Set(names.compactMap(FileKind.init))
@@ -115,16 +142,17 @@ nonisolated struct FolderRules: Codable, Equatable, Hashable, Sendable {
         try container.encode(style, forKey: .style)
         try container.encode(length, forKey: .length)
         try container.encode(date, forKey: .date)
+        try container.encode(dateFormat, forKey: .dateFormat)
         try container.encode(customInstructions, forKey: .customInstructions)
         try container.encode(kinds.map(\.rawValue).sorted(), forKey: .kinds)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case style, length, date, customInstructions, kinds
+        case style, length, date, dateFormat, customInstructions, kinds
     }
 
     var options: NamingOptions {
-        NamingOptions(style: style, length: length, date: date, customInstructions: customInstructions)
+        NamingOptions(style: style, length: length, date: date, dateFormat: dateFormat, customInstructions: customInstructions)
     }
 
     /// One line for the folder list: "lowercase-with-hyphens · Short · date first · PDFs only".
@@ -132,8 +160,8 @@ nonisolated struct FolderRules: Codable, Equatable, Hashable, Sendable {
         var parts = [style.label, length.label]
         switch date {
         case .none: break
-        case .start: parts.append("date first")
-        case .end: parts.append("date last")
+        case .start: parts.append(dateFormat == .compact ? "YYYYMMDD first" : "date first")
+        case .end: parts.append(dateFormat == .compact ? "YYYYMMDD last" : "date last")
         }
         if !customInstructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { parts.append("own instructions") }
         if kinds.count < FileKind.allCases.count {
@@ -186,17 +214,18 @@ nonisolated enum NameFormatter {
             base = String(base.prefix(maxLength)).trimmingCharacters(in: CharacterSet(charactersIn: " -_"))
         }
         if let date, options.date != .none {
-            let stamp = dateStamp(date)
+            let stamp = dateStamp(date, format: options.dateFormat)
             // A hyphenated date reads best joined with the style's own separator.
             base = options.date == .start ? stamp + options.style.separator + base : base + options.style.separator + stamp
         }
         return base.isEmpty ? nil : base
     }
 
-    static func dateStamp(_ date: Date) -> String {
+    static func dateStamp(_ date: Date, format: DateFormat = .iso) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = format.pattern
         return formatter.string(from: date)
     }
 
