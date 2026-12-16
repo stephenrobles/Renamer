@@ -99,6 +99,8 @@ nonisolated struct NamingOptions: Sendable, Equatable {
     var date: DatePlacement = .none
     var dateFormat: DateFormat = .iso
     var customInstructions = ""
+    /// A sequence number is added afterwards, so the model is told to leave numbering alone.
+    var isNumbered = false
 }
 
 /// How the files in one place are named and which kinds of file are touched there. The Naming
@@ -197,6 +199,7 @@ nonisolated enum NameFormatter {
         }
         // "Pool Ball Image.jpg": the extension already says what kind of file it is.
         if words.count >= 3, let last = words.last, ["image", "picture", "file"].contains(last.lowercased()) { words.removeLast() }
+        if options.isNumbered { words = withoutCounters(words) }
         guard !words.isEmpty else { return nil }
 
         let styled: [String]
@@ -219,6 +222,32 @@ nonisolated enum NameFormatter {
             base = options.date == .start ? stamp + options.style.separator + base : base + options.style.separator + stamp
         }
         return base.isEmpty ? nil : base
+    }
+
+    /// Drops a counter the model made up ("001 Harbor at Dusk"): it can't know a file's place in
+    /// the sequence. Only zero-padded numbers at either end, so "Chapter 12" keeps its number.
+    private static func withoutCounters(_ words: [String]) -> [String] {
+        func isCounter(_ word: String) -> Bool {
+            word.count <= 6 && word.first == "0" && word.allSatisfy { $0.isASCII && $0.isNumber }
+        }
+        var kept = words
+        while kept.count > 1, let first = kept.first, isCounter(first) { kept.removeFirst() }
+        while kept.count > 1, let last = kept.last, isCounter(last) { kept.removeLast() }
+        return kept
+    }
+
+    /// A name Renamer gave, without the date and sequence number on its ends: told to the model
+    /// as the current name, they would find their way into the new title. A year stays.
+    static func withoutStamps(_ name: String) -> String {
+        let base = (name as NSString).deletingPathExtension
+        let ext = (name as NSString).pathExtension
+        let stamp = #"(\d{4}-\d{2}-\d{2}|\d{8}|0\d{1,5}|(?!(?:19|20)\d\d(?!\d))\d{3,6})"#
+        var trimmed = base
+        for _ in 0..<2 {
+            trimmed = trimmed.replacingOccurrences(of: "^" + stamp + "[ _-]+", with: "", options: .regularExpression)
+            trimmed = trimmed.replacingOccurrences(of: "[ _-]+" + stamp + "$", with: "", options: .regularExpression)
+        }
+        return RenameEngine.fileName(base: trimmed, extension: ext)
     }
 
     static func dateStamp(_ date: Date, format: DateFormat = .iso) -> String {

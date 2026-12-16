@@ -43,6 +43,8 @@ final class BatchRenamer {
         /// The suggested name without its extension. Editable while reviewing.
         var proposedBase = ""
         var isIncluded = true
+        /// Its place in the sequence, when files are being numbered.
+        var number: Int?
         var recordID: UUID?
 
         var fileExtension: String { url.pathExtension }
@@ -71,6 +73,10 @@ final class BatchRenamer {
     private(set) var leftOut: [LeftOut] = []
     /// Files left out because Renamer named them before.
     private(set) var alreadyNamedCount = 0
+    /// Files Renamer named before are listed too, for this folder and this time only.
+    private(set) var includesAlreadyNamed = false
+    /// How the run on screen numbers its files.
+    private(set) var numbering = SequenceNumbering()
     private(set) var completedCount = 0
     /// True while the current run is renaming files rather than collecting suggestions.
     private(set) var isApplying = false
@@ -102,6 +108,7 @@ final class BatchRenamer {
         let newAccess = ScopedAccess(url: url)
         folderAccess = newAccess
         folder = url
+        includesAlreadyNamed = false
         settings.lastFolderBookmark = ScopedAccess.bookmark(for: url)
         rescan()
     }
@@ -119,10 +126,23 @@ final class BatchRenamer {
         listGeneration += 1
         folderAccess = nil
         folder = nil
+        includesAlreadyNamed = false
         items = []
         leftOut = []
         phase = .empty
         settings.lastFolderBookmark = nil
+    }
+
+    /// Lists the files Renamer has already named as well, so the folder can be done over.
+    func includeAlreadyNamed() {
+        includesAlreadyNamed = true
+        rescan()
+    }
+
+    /// Back to the folder after a run. What it just named counts as named again.
+    func finish() {
+        includesAlreadyNamed = false
+        rescan()
     }
 
     /// Lists the folder again. Called when the folder, the subfolder switch or the file types change.
@@ -134,9 +154,10 @@ final class BatchRenamer {
         errorMessage = nil
         let recursive = settings.includeSubfolders
         let kinds = settings.enabledKinds
-        let skipNamed = settings.skipAlreadyNamed
+        let skipNamed = settings.skipAlreadyNamed && !includesAlreadyNamed
+        let order = settings.numbering.isOn ? settings.numbering.order : .name
         task = Task {
-            let result = await Self.scan(folder, recursive: recursive, kinds: kinds, skipNamed: skipNamed)
+            let result = await Self.scan(folder, recursive: recursive, kinds: kinds, skipNamed: skipNamed, order: order)
             guard !Task.isCancelled else { return }
             items = result.files.map { Item(url: $0.url, originalName: $0.url.lastPathComponent, kind: $0.kind, subfolder: $0.subfolder) }
             unsupportedCount = result.unsupported
@@ -161,8 +182,26 @@ final class BatchRenamer {
     }
 
     @concurrent
-    private nonisolated static func scan(_ folder: URL, recursive: Bool, kinds: Set<FileKind>, skipNamed: Bool) async -> ScanResult {
-        listFiles(in: folder, recursive: recursive, kinds: kinds, skipNamed: skipNamed)
+    private nonisolated static func scan(_ folder: URL, recursive: Bool, kinds: Set<FileKind>, skipNamed: Bool, order: SequenceNumbering.Order) async -> ScanResult {
+        var result = listFiles(in: folder, recursive: recursive, kinds: kinds, skipNamed: skipNamed)
+        guard order != .name else { return result }
+        // Numbers follow the list, and each folder has its own, so sort by date within folders.
+        var dated: [(file: ScanResult.File, date: Date)] = []
+        for file in result.files {
+            if Task.isCancelled { return result }
+            let taken = order == .taken ? await ContentExtractor.dateTaken(file.url, kind: file.kind) : nil
+            dated.append((file, taken ?? RenameEngine.creationDate(of: file.url) ?? .distantFuture))
+        }
+        var folders: [String: Int] = [:]
+        for file in result.files where folders[file.subfolder] == nil { folders[file.subfolder] = folders.count }
+        // The list is already in name order, which settles ties.
+        result.files = dated.enumerated().sorted { a, b in
+            let (x, y) = (folders[a.element.file.subfolder] ?? 0, folders[b.element.file.subfolder] ?? 0)
+            if x != y { return x < y }
+            if a.element.date != b.element.date { return a.element.date < b.element.date }
+            return a.offset < b.offset
+        }.map(\.element.file)
+        return result
     }
 
     private nonisolated static func listFiles(in folder: URL, recursive: Bool, kinds: Set<FileKind>, skipNamed: Bool) -> ScanResult {
@@ -205,13 +244,17 @@ final class BatchRenamer {
             errorMessage = NameGenerator.status.detail
             return
         }
-        let preview = settings.previewFirst
         let options = settings.namingOptions
+        let numbering = settings.numbering
+        self.numbering = numbering
+        let preview = settings.previewFirst
+        // Numbers depend on which files end up with a name, so nothing is renamed until all are in.
+        let holdBack = preview || numbering.isOn
         batchID = UUID()
         reserved = [:]
         completedCount = 0
         errorMessage = nil
-        isApplying = !preview
+        isApplying = !holdBack
         phase = .working
         let generation = listGeneration
         task = Task {
@@ -235,6 +278,12 @@ final class BatchRenamer {
                 }
                 switch outcome {
                 case .success(let base):
+                    if numbering.isOn {
+                        items[index].proposedBase = base
+                        items[index].status = .proposed
+                        completedCount += 1
+                        continue
+                    }
                     let directory = url.deletingLastPathComponent().path
                     let unique = RenameEngine.uniqueBase(base, for: url, separator: options.style.separator, reserved: reserved[directory] ?? [])
                     items[index].proposedBase = unique
@@ -257,8 +306,11 @@ final class BatchRenamer {
                 completedCount += 1
             }
             isApplying = false
-            if preview, items.contains(where: { $0.status == .proposed }) {
+            renumber()
+            if holdBack, items.contains(where: { $0.status == .proposed }) {
                 phase = .review
+                // Stopped halfway, the names so far are shown instead.
+                if !preview, !Task.isCancelled { applyReviewed() }
             } else if items.contains(where: { $0.status != .waiting }) {
                 phase = .finished
             } else {
@@ -270,22 +322,61 @@ final class BatchRenamer {
     /// Renames the files whose suggested names are still checked.
     func applyReviewed() {
         guard phase == .review else { return }
-        isApplying = true
-        phase = .working
-        completedCount = 0
+        renumber()
+        var chosen: [(index: Int, url: URL, base: String)] = []
         for index in items.indices where items[index].status == .proposed {
-            if items[index].isIncluded {
-                do {
-                    try apply(index)
-                } catch {
-                    items[index].status = .failed(error.localizedDescription)
-                }
-            } else {
+            guard items[index].isIncluded else {
                 items[index].status = .unchanged
+                continue
+            }
+            let cleaned = finalBase(of: items[index])
+            if cleaned.isEmpty {
+                items[index].status = .failed(NamingError.noUsableName.localizedDescription)
+            } else {
+                chosen.append((index, items[index].url, cleaned))
             }
         }
-        isApplying = false
+        // All at once: one file's new name can be another's current one.
+        let targets = RenamePlan.targets(for: chosen.map { ($0.url, $0.base) }, separator: settings.style.separator)
+        let outcomes = RenamePlan.perform(zip(chosen, targets).map { .init(from: $0.url, to: $1) })
+        var renamed: [(index: Int, from: URL, to: URL)] = []
+        for (file, outcome) in zip(chosen, outcomes) {
+            switch outcome {
+            case .success(let newURL) where newURL.lastPathComponent == file.url.lastPathComponent:
+                items[file.index].status = .unchanged
+            case .success(let newURL):
+                RenameEngine.mark(newURL)
+                renamed.append((file.index, file.url, newURL))
+            case .failure(let error):
+                items[file.index].status = .failed(error.localizedDescription)
+            }
+        }
+        let records = RenameHistory.shared.add(renamed.map { ($0.from, $0.to) }, source: .batch, batchID: batchID)
+        for (file, record) in zip(renamed, records) {
+            items[file.index].url = file.to
+            items[file.index].recordID = record.id
+            items[file.index].status = .renamed
+        }
         phase = .finished
+    }
+
+    /// Checks or unchecks a file under review. The numbers close up around it.
+    func setIncluded(_ id: Item.ID, _ included: Bool) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].isIncluded = included
+        renumber()
+    }
+
+    private func renumber() {
+        let numbers = numbering.numbers(for: items.map { ($0.subfolder, $0.status == .proposed && $0.isIncluded) })
+        for (index, number) in numbers.enumerated() where items[index].number != number { items[index].number = number }
+    }
+
+    /// The whole new name of a file, number included, without its extension. Empty if the title is.
+    private func finalBase(of item: Item) -> String {
+        let cleaned = NameFormatter.sanitized(item.proposedBase)
+        guard !cleaned.isEmpty, let number = item.number else { return cleaned }
+        return numbering.apply(number, to: cleaned, separator: settings.style.separator)
     }
 
     private func apply(_ index: Int) throws {
@@ -316,12 +407,14 @@ final class BatchRenamer {
     /// Puts every file from the last run back to the name it had.
     func undoAll() {
         var failures: [String] = []
-        for index in items.indices where items[index].status == .renamed {
-            guard let recordID = items[index].recordID else { continue }
-            do {
-                items[index].url = try RenameHistory.shared.undo(recordID)
+        let renamed = items.indices.filter { items[$0].status == .renamed && items[$0].recordID != nil }
+        let outcomes = RenameHistory.shared.undoAll(renamed.compactMap { items[$0].recordID })
+        for (index, outcome) in zip(renamed, outcomes) {
+            switch outcome {
+            case .success(let url):
+                items[index].url = url
                 items[index].status = .undone
-            } catch {
+            case .failure(let error):
                 failures.append(error.localizedDescription)
             }
         }

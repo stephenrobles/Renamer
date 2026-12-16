@@ -66,12 +66,19 @@ struct NamingRulesEditor: View {
             TextField("Instructions", text: $rules.customInstructions,
                       prompt: Text("Optional. For example: Start invoices and receipts with the company name."),
                       axis: .vertical)
-                .lineLimit(3...6)
+                .lineLimit(3...12)
                 .labelsHidden()
         } header: {
             Text("Your Instructions")
         } footer: {
-            Text("Passed to the model along with every file.")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Passed to the model along with every file. It sees one file at a time, so it can't count: for 001, 002, 003, turn on Number files in sequence in Rename Folder.")
+                if let instructionsNote {
+                    Text(instructionsNote.text)
+                        .foregroundStyle(instructionsNote.isCut ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                        .monospacedDigit()
+                }
+            }
         }
 
         Section {
@@ -96,6 +103,16 @@ struct NamingRulesEditor: View {
         } footer: {
             Text("Other kinds of file, such as apps, archives and source code, are never renamed.")
         }
+    }
+
+    /// How much of the allowance is used, and a plain warning once the end is being left out.
+    private var instructionsNote: (text: String, isCut: Bool)? {
+        let count = rules.customInstructions.trimmingCharacters(in: .whitespacesAndNewlines).count
+        let limit = NameGenerator.instructionsLimit
+        if count > limit {
+            return ("Too long: the last \((count - limit).formatted()) characters are left out. Keep it under \(limit.formatted()).", true)
+        }
+        return count == 0 ? nil : ("\(count.formatted()) of \(limit.formatted()) characters", false)
     }
 
     private var example: String {

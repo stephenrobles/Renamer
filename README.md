@@ -14,14 +14,17 @@ One window, four panes:
   the ones to leave alone, edit any name, then rename. With it off, files are renamed as their
   names arrive, after one confirmation. Either way **Undo** puts the whole run back.
   *Include subfolders* goes into the folders inside the chosen one.
+  *Number files in sequence* adds 001, 002, 003… at either end of the name, by current name, date
+  created or date taken, restarting in each folder. The app does the counting, not the model,
+  which only ever sees one file. *Include Them* lists files Renamer has named before, once.
 - **Watch Folders.** Add folders (Downloads, a screenshots folder) and every file that arrives
   in them is renamed automatically, including files that turned up while Renamer wasn't running,
   with an optional notification and a Recent Activity list where each rename can be undone. Each
   folder has its own *Subfolders* checkbox, and can have its own naming (the sliders button):
   until it does, it follows the Naming pane.
 - **Naming.** Style (Title Case, Sentence case, lowercase-with-hyphens,
-  lowercase_with_underscores), length, an optional `yyyy-MM-dd` date at the start or end, free
-  text instructions passed to the model with every file, and which kinds of file to rename.
+  lowercase_with_underscores), length, an optional `yyyy-MM-dd` or `yyyyMMdd` date at the start or
+  end, free text instructions (up to 4,000 characters) passed to the model with every file, and which kinds of file to rename.
 
 - **Settings.** *Open Renamer at login*, *Show Renamer in the Dock*, the menu bar icon (eight to
   choose from) and, in the direct download, update checks.

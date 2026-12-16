@@ -41,7 +41,7 @@ final class RenameHistory {
     static let shared = RenameHistory()
 
     private(set) var records: [RenameRecord] = []
-    private static let limit = 500
+    nonisolated static let limit = 500
 
     private let fileURL: URL = {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -60,15 +60,31 @@ final class RenameHistory {
 
     @discardableResult
     func add(from oldURL: URL, to newURL: URL, source: RenameRecord.Source, batchID: UUID? = nil) -> RenameRecord {
-        let record = RenameRecord(directory: newURL.deletingLastPathComponent().path,
-                                  oldName: oldURL.lastPathComponent,
-                                  newName: newURL.lastPathComponent,
-                                  source: source,
-                                  batchID: batchID)
-        records.insert(record, at: 0)
-        if records.count > Self.limit { records.removeLast(records.count - Self.limit) }
+        add([(oldURL, newURL)], source: source, batchID: batchID)[0]
+    }
+
+    /// Records a set of renames made together. All of them are kept, however many there are, so
+    /// that the whole run can be undone.
+    @discardableResult
+    func add(_ renames: [(from: URL, to: URL)], source: RenameRecord.Source, batchID: UUID? = nil) -> [RenameRecord] {
+        let added = renames.map {
+            RenameRecord(directory: $0.to.deletingLastPathComponent().path, oldName: $0.from.lastPathComponent,
+                         newName: $0.to.lastPathComponent, source: source, batchID: batchID)
+        }
+        guard !added.isEmpty else { return [] }
+        records.insert(contentsOf: added.reversed(), at: 0)
+        records = Self.trimmed(records)
         save()
-        return record
+        return added
+    }
+
+    /// The newest `limit` records, or the whole of the latest run when it is longer than that.
+    nonisolated static func trimmed(_ records: [RenameRecord]) -> [RenameRecord] {
+        // A watched folder can slip a rename in while a long run is under way, so count to the
+        // run's last record rather than to the first one that isn't part of it.
+        guard let run = records.first(where: { $0.batchID != nil })?.batchID,
+              let last = records.lastIndex(where: { $0.batchID == run }) else { return Array(records.prefix(limit)) }
+        return Array(records.prefix(max(limit, last + 1)))
     }
 
     func record(_ id: UUID?) -> RenameRecord? {
@@ -103,6 +119,35 @@ final class RenameHistory {
         records[index].isUndone = true
         save()
         return original
+    }
+
+    /// Gives a set of files their old names back together, so files that traded names can.
+    func undoAll(_ ids: [UUID]) -> [Result<URL, Error>] {
+        let positions = Dictionary(records.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        let manager = FileManager.default
+        var results: [Result<URL, Error>] = Array(repeating: .failure(UndoError.fileMissing("")), count: ids.count)
+        var moves: [(place: Int, record: Int, move: RenamePlan.Move)] = []
+        for (place, id) in ids.enumerated() {
+            guard let position = positions[id], !records[position].isUndone else { continue }
+            let record = records[position]
+            let directory = URL(fileURLWithPath: record.directory)
+            let current = directory.appendingPathComponent(record.newName)
+            guard manager.fileExists(atPath: current.path) else {
+                results[place] = .failure(manager.isReadableFile(atPath: directory.path)
+                    ? UndoError.fileMissing(record.newName) : UndoError.noAccess(record.folderName))
+                continue
+            }
+            moves.append((place, position, .init(from: current, to: directory.appendingPathComponent(record.oldName))))
+        }
+        for (entry, outcome) in zip(moves, RenamePlan.perform(moves.map(\.move))) {
+            results[entry.place] = outcome
+            if case .success(let url) = outcome {
+                RenameEngine.unmark(url)
+                records[entry.record].isUndone = true
+            }
+        }
+        save()
+        return results
     }
 
     func clear() {

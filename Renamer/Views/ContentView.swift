@@ -31,6 +31,9 @@ struct ContentView: View {
         .onChange(of: settings.enabledKinds) { _, _ in refreshList() }
         .onChange(of: settings.skipAlreadyNamed) { _, _ in refreshList() }
         .onChange(of: settings.includeSubfolders) { _, _ in refreshList() }
+        // The list is shown in the order it will be numbered.
+        .onChange(of: settings.numbering.isOn) { _, _ in refreshList() }
+        .onChange(of: settings.numbering.order) { _, _ in refreshList() }
     }
 
     private func refreshList() {

@@ -25,7 +25,7 @@ Renamer); the API cannot do that.
 - **Marketing URL:** https://beard.fm/app/renamer/
 - **App privacy:** Data Not Collected
 
-## Version Information (1.2)
+## Version Information (1.3)
 
 **Promotional text (170):**
 Turn IMG_4417 and scan0042 into names you can find. Renamer reads each file on your Mac with Apple Intelligence and names it for what's inside. Nothing leaves your Mac.
@@ -39,6 +39,8 @@ RENAME A WHOLE FOLDER
 • Choose a folder, or drop one on the window, and Renamer suggests a name for every file in it
 • Look the names over first: uncheck anything you'd rather leave, or edit a name, then rename
 • Include the folders inside it, or just the top level
+• Number the files in sequence: 001, 002, 003, by current name, date created or date taken
+• Want different names? Run a folder again whenever you like
 • Changed your mind? Undo puts every file back
 
 WATCH YOUR FOLDERS
@@ -69,6 +71,12 @@ CAREFUL BY DESIGN
 • Lives in the menu bar, with your choice of menu bar icon and an optional Dock icon, and can open at login
 
 Renamer requires macOS 26 or later on a Mac with Apple silicon, with Apple Intelligence turned on.
+
+**What's New (4000):**
+• Number files in sequence. Turn it on in Rename Folder and names come out 001, 002, 003, in order and with no gaps. Choose the first number, how many digits, which end of the name, and whether they follow the current name, the date created or the date taken.
+• Longer instructions. Your Instructions in Naming can now run to 4,000 characters, up from 600, with a count of how much you have used.
+• Change your mind. Rename Folder now has Include Them next to files Renamer has already named, so you can name a folder again.
+• Undo now covers the whole run in very large folders.
 
 **Keywords (100):**
 rename,file,batch,ai,organize,downloads,screenshot,pdf,scan,voice memo,folder,watch,tidy,name

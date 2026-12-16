@@ -12,7 +12,8 @@ nonisolated enum RenameEngine {
         let content = try await ContentExtractor.extract(url, kind: kind)
         guard content.hasSubstance else { throw NamingError.nothingToRead }
         try Task.checkCancellation()
-        let reply = try await NameGenerator.title(for: content, currentName: url.lastPathComponent, options: options)
+        let currentName = isMarked(url) ? NameFormatter.withoutStamps(url.lastPathComponent) : url.lastPathComponent
+        let reply = try await NameGenerator.title(for: content, currentName: currentName, options: options)
         let date = options.date == .none ? nil : (content.contentDate ?? creationDate(of: url))
         guard let base = NameFormatter.baseName(from: reply, fileExtension: url.pathExtension, options: options, date: date) else {
             throw NamingError.noUsableName

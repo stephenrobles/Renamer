@@ -86,6 +86,10 @@ nonisolated enum NameGenerator {
     static let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
     private static let gate = NamingGate()
 
+    /// Characters of the person's own instructions that are used. English at this length costs
+    /// about 800 tokens, which leaves room for the file even in macOS 26's 4,096-token window.
+    static let instructionsLimit = 4000
+
     static var status: ModelStatus {
         switch model.availability {
         case .available: .ready
@@ -171,14 +175,18 @@ nonisolated enum NameGenerator {
             options.date == .none
                 ? "- Do not include a file extension, quotation marks or any explanation."
                 : "- Do not include a date, a file extension, quotation marks or any explanation. The date is added separately.",
+            options.isNumbered
+                ? "- Do not add a sequence number or counter, even if asked to below. Files are numbered separately."
+                : "",
             "- Write the title in the same language as the file's contents.",
             "- The current file name is only a hint. Ignore it when it is generic, like IMG_1234, Screenshot, Untitled or scan0001.",
         ]
+        lines.removeAll(where: \.isEmpty)
         let custom = options.customInstructions.trimmingCharacters(in: .whitespacesAndNewlines)
         if !custom.isEmpty {
             // Framed as conditional: "start invoices with the company" must not colour the name
             // of a file that isn't an invoice.
-            lines.append("The person has a standing preference. Apply it only when it fits this particular file, and never repeat its wording in a title: \(custom.prefix(600))")
+            lines.append("The person has a standing preference. Apply it only when it fits this particular file, and never repeat its wording in a title: \(custom.prefix(instructionsLimit))")
         }
         lines.append("Reply with the title only.")
         return lines.joined(separator: "\n")

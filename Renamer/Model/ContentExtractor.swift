@@ -71,14 +71,7 @@ nonisolated enum ContentExtractor {
             if let large = thumbnail(from: source, maxPixel: 2400) {
                 content.text = await recognizeText(in: large)
             }
-            if let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-               let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
-               let taken = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
-                let formatter = DateFormatter()
-                formatter.locale = Locale(identifier: "en_US_POSIX")
-                formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
-                content.contentDate = formatter.date(from: taken)
-            }
+            content.contentDate = dateTaken(from: source)
         }
         if content.image == nil {
             // SVG and other formats ImageIO does not draw.
@@ -86,6 +79,32 @@ nonisolated enum ContentExtractor {
             if let image = content.image { content.text = await recognizeText(in: image) }
         }
         guard content.image != nil else { throw ExtractionError.unreadable }
+    }
+
+    private static func dateTaken(from source: CGImageSource) -> Date? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
+              let taken = exif[kCGImagePropertyExifDateTimeOriginal] as? String else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        guard let date = formatter.date(from: taken) else { return nil }
+        // Burst shots share a second; the fraction keeps them in order.
+        let fraction = (exif[kCGImagePropertyExifSubsecTimeOriginal] as? String).flatMap { Double("0." + $0) } ?? 0
+        return date.addingTimeInterval(fraction)
+    }
+
+    /// When a photo or video was taken, without reading anything else of it.
+    static func dateTaken(_ url: URL, kind: FileKind) async -> Date? {
+        switch kind {
+        case .image:
+            return CGImageSourceCreateWithURL(url as CFURL, nil).flatMap(dateTaken(from:))
+        case .media:
+            guard let item = try? await AVURLAsset(url: url).load(.creationDate) else { return nil }
+            return try? await item.load(.dateValue)
+        case .pdf, .document:
+            return nil
+        }
     }
 
     private static func thumbnail(from source: CGImageSource, maxPixel: Int) -> CGImage? {

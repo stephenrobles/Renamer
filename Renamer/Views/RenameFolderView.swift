@@ -8,6 +8,7 @@ struct RenameFolderView: View {
     @State private var isDropTargeted = false
     @State private var isConfirmingRename = false
     @State private var isShowingLeftOut = false
+    @State private var isShowingNumbering = false
 
     var body: some View {
         Group {
@@ -19,6 +20,8 @@ struct RenameFolderView: View {
                             Toggle("Include subfolders", isOn: $settings.includeSubfolders)
                                 .disabled(batch.phase != .ready)
                             Toggle("Preview names before renaming", isOn: $settings.previewFirst)
+                                .disabled(batch.phase != .ready)
+                            numberingRow
                                 .disabled(batch.phase != .ready)
                         }
                     }
@@ -97,6 +100,38 @@ struct RenameFolderView: View {
         }
     }
 
+    private var numberingRow: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Number files in sequence")
+                if settings.numbering.isOn {
+                    Text(numberingSummary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            if settings.numbering.isOn {
+                Button { isShowingNumbering = true } label: { Image(systemName: "slider.horizontal.3") }
+                    .buttonStyle(.borderless)
+                    .help("Choose how files are numbered")
+                    .accessibilityLabel("Numbering options")
+                    .popover(isPresented: $isShowingNumbering, arrowEdge: .bottom) {
+                        NumberingOptions(numbering: $settings.numbering, separator: settings.style.separator)
+                    }
+            }
+            Toggle("Number files in sequence", isOn: $settings.numbering.isOn)
+                .labelsHidden()
+        }
+    }
+
+    private var numberingSummary: String {
+        let numbering = settings.numbering
+        let place = numbering.position.label.lowercased()
+        return "\(numbering.text(for: numbering.first)), \(numbering.text(for: numbering.first + 1))… \(place), by \(numbering.order.label.lowercased())"
+            + (settings.includeSubfolders ? ", counted separately in each folder" : "")
+    }
+
     @ViewBuilder
     private var fileList: some View {
         if batch.phase == .scanning {
@@ -107,12 +142,18 @@ struct RenameFolderView: View {
                 Label("Nothing to Rename", systemImage: "tray")
             } description: {
                 Text(emptyFolderExplanation)
+            } actions: {
+                if batch.alreadyNamedCount > 0 {
+                    Button(batch.alreadyNamedCount == 1 ? "Include It" : "Include Them") { batch.includeAlreadyNamed() }
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List {
                 ForEach($batch.items) { $item in
-                    BatchItemRow(item: $item)
+                    BatchItemRow(item: $item, numbering: batch.numbering, separator: settings.style.separator) {
+                        batch.setIncluded(item.id, $0)
+                    }
                 }
             }
             .listStyle(.inset)
@@ -137,6 +178,12 @@ struct RenameFolderView: View {
                 Spacer()
             case .ready:
                 Text(summary).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                if batch.alreadyNamedCount > 0, !batch.items.isEmpty {
+                    Button(batch.alreadyNamedCount == 1 ? "Include It" : "Include Them") { batch.includeAlreadyNamed() }
+                        .buttonStyle(.link)
+                        .font(.callout)
+                        .help("Also list the files Renamer has named before, just this once")
+                }
                 if batch.unsupportedCount > 0 {
                     Button("\(batch.unsupportedCount) not read") { isShowingLeftOut = true }
                         .buttonStyle(.link)
@@ -177,7 +224,7 @@ struct RenameFolderView: View {
                 if batch.canUndo {
                     Button("Undo") { batch.undoAll() }
                 }
-                Button("Done") { batch.rescan() }
+                Button("Done") { batch.finish() }
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -189,7 +236,7 @@ struct RenameFolderView: View {
     private var summary: String {
         var parts = [fileCount(batch.items.count) + " to rename"]
         if batch.alreadyNamedCount > 0 { parts.append("\(batch.alreadyNamedCount) already named") }
-        return parts.joined(separator: " · ") + (batch.unsupportedCount > 0 ? " ·" : "")
+        return parts.joined(separator: " · ")
     }
 
     private var finishedSummary: String {
@@ -205,6 +252,44 @@ struct RenameFolderView: View {
 
     private func fileCount(_ count: Int) -> String {
         count == 1 ? "1 file" : "\(count) files"
+    }
+}
+
+/// How the sequence numbers are written and what order they follow.
+struct NumberingOptions: View {
+    @Binding var numbering: SequenceNumbering
+    let separator: String
+
+    var body: some View {
+        Form {
+            TextField("Start at", value: first, format: .number.grouping(.never))
+                .multilineTextAlignment(.trailing)
+            Stepper("Digits: \(numbering.digits)", value: $numbering.digits, in: SequenceNumbering.digitRange)
+            Picker("Position", selection: $numbering.position) {
+                ForEach(SequenceNumbering.Position.allCases) { Text($0.label).tag($0) }
+            }
+            Picker("Order", selection: $numbering.order) {
+                ForEach(SequenceNumbering.Order.allCases) { Text($0.label).tag($0) }
+            }
+            LabeledContent("Example") {
+                Text(numbering.apply(numbering.first, to: ["Harbor", "at", "Dusk"].joined(separator: separator), separator: separator) + ".jpg")
+                    .foregroundStyle(.secondary)
+            }
+            if numbering.order == .taken {
+                Text("Files with no date taken go by the date they were created.")
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.columns)
+        .padding(16)
+        .frame(width: 320)
+    }
+
+    private var first: Binding<Int> {
+        Binding(get: { numbering.first },
+                set: { numbering.first = min(max($0, SequenceNumbering.startRange.lowerBound), SequenceNumbering.startRange.upperBound) })
     }
 }
 
@@ -251,6 +336,9 @@ private struct LeftOutList: View {
 /// One file: what it was called, and what it will be or now is called.
 private struct BatchItemRow: View {
     @Binding var item: BatchRenamer.Item
+    let numbering: SequenceNumbering
+    let separator: String
+    let setIncluded: (Bool) -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -297,7 +385,7 @@ private struct BatchItemRow: View {
         case .working:
             ProgressView().controlSize(.small)
         case .proposed:
-            Toggle("Rename \(item.originalName)", isOn: $item.isIncluded)
+            Toggle("Rename \(item.originalName)", isOn: Binding(get: { item.isIncluded }, set: setIncluded))
                 .labelsHidden()
                 .toggleStyle(.checkbox)
         case .renamed:
@@ -319,9 +407,15 @@ private struct BatchItemRow: View {
         case .proposed:
             HStack(spacing: 4) {
                 Image(systemName: "arrow.turn.down.right").foregroundStyle(.secondary).font(.caption)
+                if let number = item.number, numbering.position == .start {
+                    Text(numbering.text(for: number) + separator).monospacedDigit().foregroundStyle(.secondary)
+                }
                 TextField("New name", text: $item.proposedBase)
                     .textFieldStyle(.roundedBorder)
                     .disabled(!item.isIncluded)
+                if let number = item.number, numbering.position == .end {
+                    Text(separator + numbering.text(for: number)).monospacedDigit().foregroundStyle(.secondary)
+                }
                 if !item.fileExtension.isEmpty {
                     Text("." + item.fileExtension).foregroundStyle(.secondary)
                 }

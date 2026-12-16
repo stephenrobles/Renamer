@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import QuartzCore
+import SwiftUI
 
 /// Launch flags for staging and testing a debug build from the command line, where nobody is
 /// there to click through open panels:
@@ -10,6 +11,9 @@ import QuartzCore
 /// - `--watch <path>`: add a watched folder (it must also be passed to `open`, which is what
 ///   lets the sandboxed app into it); `--watch-subfolders` turns on its Subfolders option.
 /// - `--tab rename|watch|naming`: the pane to show.
+/// - `--include-named`: list files Renamer has named before too, as Include Them does.
+/// - `--uncheck <n>`: uncheck the nth suggestion before `--apply`.
+/// - `--numbering-options`: show the numbering popover's contents in a window, for a snapshot.
 /// - `--run`: start on the opened folder as if the button had been clicked; `--apply` then
 ///   accepts the previewed names, and `--then-undo` undoes the run two seconds after it ends.
 /// - `--snapshot <path>`: once a second, write a picture of the window and a text dump of the
@@ -26,6 +30,7 @@ import QuartzCore
 enum DebugSupport {
     private static var snapshotDirectory: URL?
     private static var timer: Timer?
+    private static var numberingPanel: NSWindow?
 
     static var snapshotPath: String? { value(after: "--snapshot") }
 
@@ -90,6 +95,86 @@ enum DebugSupport {
         let withFormat = FolderRules(date: .end, dateFormat: .compact)
         check("date format round-trips", (try? JSONEncoder().encode(withFormat)).flatMap { try? decoder.decode(FolderRules.self, from: $0) } == withFormat)
 
+        // 1.3: sequence numbers.
+        var numbering = SequenceNumbering(isOn: true)
+        check("numbers are padded", numbering.text(for: 7) == "007" && numbering.text(for: 1234) == "1234")
+        check("number goes first", numbering.apply(1, to: "Harbor at Dusk", separator: " ") == "001 Harbor at Dusk")
+        numbering.position = .end
+        numbering.digits = 2
+        check("number goes last", numbering.apply(12, to: "harbor-at-dusk", separator: "-") == "harbor-at-dusk-12")
+        numbering.first = 5
+        let given = numbering.numbers(for: [("", true), ("", false), ("", true), ("trip", true), ("", true), ("trip", true)])
+        check("numbers leave no gaps and restart per folder", given == [5, nil, 6, 5, 7, 6])
+        numbering.isOn = false
+        check("no numbers when switched off", numbering.numbers(for: [("", true)]) == [nil])
+        var numbered = FolderRules().options
+        numbered.isNumbered = true
+        check("a counter the model made up is dropped", NameFormatter.baseName(from: "001 Harbor at Dusk 02", fileExtension: "jpg", options: numbered, date: nil) == "Harbor at Dusk")
+        check("a real number in the title stays", NameFormatter.baseName(from: "Chapter 12", fileExtension: "pdf", options: numbered, date: nil) == "Chapter 12")
+        check("counters are only dropped when numbering", NameFormatter.baseName(from: "007 Movie Poster", fileExtension: "jpg", options: FolderRules().options, date: nil) == "007 Movie Poster")
+        check("stamps come off an earlier name", NameFormatter.withoutStamps("003 2026-12-09 Harbor at Dusk.jpg") == "Harbor at Dusk.jpg"
+            && NameFormatter.withoutStamps("harbor_at_dusk_20261209_120.jpg") == "harbor_at_dusk.jpg"
+            && NameFormatter.withoutStamps("Budget 2024.xlsx") == "Budget 2024.xlsx")
+        let long = String(repeating: "x", count: NameGenerator.instructionsLimit - 4) + "LAST" + "CUT"
+        var wordy = FolderRules().options
+        wordy.customInstructions = long
+        let told = NameGenerator.instructions(for: wordy)
+        check("instructions are used up to the limit", told.contains("LAST") && !told.contains("CUT"))
+
+        func record(_ batch: UUID?) -> RenameRecord {
+            RenameRecord(directory: "/tmp", oldName: "a", newName: "b", source: batch == nil ? .watch : .batch, batchID: batch)
+        }
+        let (run, earlier) = (UUID(), UUID())
+        let older = (0..<400).map { _ in record(earlier) }
+        check("a run longer than the history limit can be undone whole",
+              RenameHistory.trimmed((0..<700).map { _ in record(run) } + [record(nil)] + [record(run)] + older).count == 702)
+        check("shorter runs leave the history at its limit", RenameHistory.trimmed((0..<200).map { _ in record(run) } + older).count == RenameHistory.limit)
+
+        // Renaming files that take each other's names, for real, in a temporary folder.
+        func inFolder(_ names: [String], _ body: (URL) -> Void) {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("renamer-test-" + UUID().uuidString, isDirectory: true)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for name in names { try? Data(name.utf8).write(to: folder.appendingPathComponent(name)) }
+            body(folder)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        /// File name → what was written in it, which is the name it started with.
+        func contents(_ folder: URL) -> [String: String] {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+            return Dictionary(uniqueKeysWithValues: names.map { ($0, (try? String(contentsOf: folder.appendingPathComponent($0), encoding: .utf8)) ?? "") })
+        }
+        func rename(_ folder: URL, _ pairs: [(String, String)]) {
+            let files = pairs.map { (url: folder.appendingPathComponent($0.0), base: $0.1) }
+            let targets = RenamePlan.targets(for: files, separator: " ")
+            _ = RenamePlan.perform(zip(files, targets).map { .init(from: $0.url, to: $1) })
+        }
+        inFolder(["001.txt", "002.txt", "003.txt"]) { folder in
+            rename(folder, [("001.txt", "002"), ("002.txt", "003"), ("003.txt", "001")])
+            check("files trade names in a circle", contents(folder) == ["002.txt": "001.txt", "003.txt": "002.txt", "001.txt": "003.txt"])
+        }
+        inFolder(["001.txt", "002.txt", "003.txt"]) { folder in
+            rename(folder, [("001.txt", "002"), ("002.txt", "003"), ("003.txt", "004")])
+            check("a whole sequence shifts by one", contents(folder) == ["002.txt": "001.txt", "003.txt": "002.txt", "004.txt": "003.txt"])
+        }
+        inFolder(["a.txt", "b.txt", "Cat.txt", "cat 3.txt"]) { folder in
+            rename(folder, [("a.txt", "cat"), ("b.txt", "Cat")])
+            check("clashes get a number and nothing is overwritten", contents(folder) == ["cat 2.txt": "a.txt", "Cat 4.txt": "b.txt", "Cat.txt": "Cat.txt", "cat 3.txt": "cat 3.txt"])
+        }
+        inFolder(["cat.txt", "dog.txt"]) { folder in
+            rename(folder, [("dog.txt", "cat"), ("cat.txt", "cat")])
+            check("a file that keeps its name isn't pushed off it", contents(folder) == ["cat.txt": "cat.txt", "cat 2.txt": "dog.txt"])
+        }
+        inFolder(["cat.txt"]) { folder in
+            rename(folder, [("cat.txt", "Cat")])
+            check("a change of capitals only", contents(folder) == ["Cat.txt": "cat.txt"])
+        }
+        inFolder((0..<2000).map { String(format: "%04d.txt", $0) }) { folder in
+            let began = Date()
+            rename(folder, (0..<2000).map { (String(format: "%04d.txt", $0), String(format: "%04d", $0 + 1)) })
+            let after = contents(folder)
+            check("2,000 files shift by one quickly", after.count == 2000 && after["0001.txt"] == "0000.txt" && after["2000.txt"] == "1999.txt" && Date().timeIntervalSince(began) < 5)
+        }
+
         print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
         exit(Int32(failures))
     }
@@ -139,10 +224,18 @@ enum DebugSupport {
         Task {
             let batch = BatchRenamer.shared
             await wait(until: { batch.phase == .ready })
+            if arguments.contains("--include-named") {
+                batch.includeAlreadyNamed()
+                await wait(until: { batch.phase == .ready })
+            }
             writeSnapshot()
             batch.start()
             await wait(until: { batch.phase != .working }, timeout: 600)
             writeSnapshot()
+            if let place = value(after: "--uncheck").flatMap(Int.init), batch.items.indices.contains(place - 1) {
+                batch.setIncluded(batch.items[place - 1].id, false)
+                writeSnapshot()
+            }
             if batch.phase == .review, arguments.contains("--apply") {
                 batch.applyReviewed()
                 writeSnapshot()
@@ -171,7 +264,7 @@ enum DebugSupport {
         var lines = ["model: \(NameGenerator.status)", "phase: \(batch.phase)  folder: \(batch.folder?.path ?? "-")",
                      "unsupported: \(batch.unsupportedCount)  alreadyNamed: \(batch.alreadyNamedCount)", "items:"]
         for item in batch.items {
-            lines.append("  [\(item.status)] \(item.subfolder.isEmpty ? "" : item.subfolder + "/")\(item.originalName) -> \(item.proposedBase)")
+            lines.append("  [\(item.status)] \(item.subfolder.isEmpty ? "" : item.subfolder + "/")\(item.originalName) -> \(item.number.map { "#\($0) " } ?? "")\(item.proposedBase) | \(item.url.lastPathComponent)")
         }
         lines.append("left out: " + batch.leftOut.map { "\($0.name) [\($0.reason)]" }.joined(separator: "; "))
         lines.append("watched: " + watcher.folders.map { "\($0.path) enabled=\($0.isEnabled) sub=\($0.includeSubfolders) bookmark=\($0.bookmark != nil) rules=\($0.rules?.summary ?? "standard")" }.joined(separator: "; "))
@@ -188,6 +281,15 @@ enum DebugSupport {
         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.title == "Renamer" }) else { return }
         if let sheet = window.attachedSheet, let data = Self.viewImage(sheet, scale: 2) {
             try? data.write(to: directory.appendingPathComponent(name + "-sheet@2x.png"), options: .atomic)
+        }
+        if CommandLine.arguments.contains("--numbering-options") {
+            let panel = numberingPanel ?? NSWindow(contentViewController: NSHostingController(rootView: NumberingOptions(numbering: Bindable(AppSettings.shared).numbering, separator: " ")))
+            numberingPanel = panel
+            panel.title = "Numbering"
+            panel.orderFront(nil)
+            if let data = Self.viewImage(panel, scale: 2) {
+                try? data.write(to: directory.appendingPathComponent("numbering-options@2x.png"), options: .atomic)
+            }
         }
         let file = directory.appendingPathComponent(name + ".png")
         if let data = Self.viewImage(window, scale: 2) {

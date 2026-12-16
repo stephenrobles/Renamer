@@ -15,6 +15,16 @@ final class AppSettings {
 
     /// Renaming a chosen folder: go into the folders inside it too.
     var includeSubfolders: Bool { didSet { defaults.set(includeSubfolders, forKey: Keys.subfolders) } }
+    /// Renaming a chosen folder: number its files in sequence.
+    var numbering: SequenceNumbering {
+        didSet {
+            defaults.set(numbering.isOn, forKey: Keys.numberFiles)
+            defaults.set(numbering.first, forKey: Keys.numberFirst)
+            defaults.set(numbering.digits, forKey: Keys.numberDigits)
+            defaults.set(numbering.position.rawValue, forKey: Keys.numberPosition)
+            defaults.set(numbering.order.rawValue, forKey: Keys.numberOrder)
+        }
+    }
     /// Show the suggested names and wait for a go-ahead before touching any file.
     var previewFirst: Bool { didSet { defaults.set(previewFirst, forKey: Keys.preview) } }
     /// Leave files alone that Renamer has named before.
@@ -27,8 +37,11 @@ final class AppSettings {
     /// Bookmark of the folder last chosen for renaming, so it is still there next launch.
     var lastFolderBookmark: Data? { didSet { defaults.set(lastFolderBookmark, forKey: Keys.lastFolder) } }
 
+    /// What Rename Folder asks the model for.
     var namingOptions: NamingOptions {
-        NamingOptions(style: style, length: length, date: date, dateFormat: dateFormat, customInstructions: customInstructions)
+        var options = standardRules.options
+        options.isNumbered = numbering.isOn
+        return options
     }
 
     /// The Naming pane's choices as one value: what Rename Folder uses, and every watched
@@ -56,6 +69,11 @@ final class AppSettings {
         static let instructions = "customInstructions"
         static let kinds = "enabledKinds"
         static let subfolders = "includeSubfolders"
+        static let numberFiles = "numberFiles"
+        static let numberFirst = "numberFirst"
+        static let numberDigits = "numberDigits"
+        static let numberPosition = "numberPosition"
+        static let numberOrder = "numberOrder"
         static let preview = "previewFirst"
         static let skipNamed = "skipAlreadyNamed"
         static let notify = "notifyOnRename"
@@ -65,7 +83,8 @@ final class AppSettings {
     }
 
     private init() {
-        defaults.register(defaults: [Keys.preview: true, Keys.skipNamed: true, Keys.notify: true, Keys.dock: true])
+        defaults.register(defaults: [Keys.preview: true, Keys.skipNamed: true, Keys.notify: true, Keys.dock: true,
+                                      Keys.numberFirst: SequenceNumbering().first, Keys.numberDigits: SequenceNumbering().digits])
         style = defaults.string(forKey: Keys.style).flatMap(NameStyle.init) ?? .title
         length = defaults.string(forKey: Keys.length).flatMap(NameLength.init) ?? .medium
         date = defaults.string(forKey: Keys.date).flatMap(DatePlacement.init) ?? .none
@@ -77,6 +96,13 @@ final class AppSettings {
             enabledKinds = Set(FileKind.allCases)
         }
         includeSubfolders = defaults.bool(forKey: Keys.subfolders)
+        let standard = SequenceNumbering()
+        numbering = SequenceNumbering(
+            isOn: defaults.bool(forKey: Keys.numberFiles),
+            first: min(max(defaults.integer(forKey: Keys.numberFirst), SequenceNumbering.startRange.lowerBound), SequenceNumbering.startRange.upperBound),
+            digits: min(max(defaults.integer(forKey: Keys.numberDigits), SequenceNumbering.digitRange.lowerBound), SequenceNumbering.digitRange.upperBound),
+            position: defaults.string(forKey: Keys.numberPosition).flatMap(SequenceNumbering.Position.init) ?? standard.position,
+            order: defaults.string(forKey: Keys.numberOrder).flatMap(SequenceNumbering.Order.init) ?? standard.order)
         previewFirst = defaults.bool(forKey: Keys.preview)
         skipAlreadyNamed = defaults.bool(forKey: Keys.skipNamed)
         notifyOnRename = defaults.bool(forKey: Keys.notify)
