@@ -2,7 +2,7 @@
 
 A small Mac app that renames files after what is in them, using the on-device Apple
 Intelligence model. `IMG_4417.heic` becomes `King Penguin.heic`, `scan0042.pdf` becomes
-`Invoice From Acme Plumbing LLC.pdf`. Nothing leaves the Mac.
+`Invoice for Water Heater Replacement.pdf`. Nothing leaves the Mac.
 
 **[beard.fm/app/renamer](https://beard.fm/app/renamer/)** · free, MIT licensed · a direct
 download with automatic updates, and a Mac App Store version.

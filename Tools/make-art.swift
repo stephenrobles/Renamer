@@ -4,7 +4,7 @@
 // Reads the window pictures in AppStore/windows/ (2x snapshots written by a debug build's
 // `--snapshot`, see Renamer/DebugSupport.swift) and writes into <out-dir>:
 //   hero.jpg                      1600 × 1000, for the landing page
-//   mac-01-rename.png … mac-03-…  2880 × 1800, for the App Store
+//   mac-01-rename.png … mac-04-…  2880 × 1800, for the App Store
 import AppKit
 
 func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> NSColor {
@@ -93,12 +93,13 @@ func shot(_ picture: NSImage, title: String, subtitle: String) -> NSBitmapImageR
 
 let out = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "AppStore/screenshots")
 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-let rename = window("rename", selected: 0), watch = window("watch", selected: 1), naming = window("naming", selected: 2)
+let rename = window("rename", selected: 0), watch = window("watch", selected: 1), naming = window("naming", selected: 2), number = window("number", selected: 0)
 
 let shots: [(String, NSImage, String, String)] = [
     ("mac-01-rename", rename, "Names that say\nwhat's inside.", "Renamer reads each file with Apple Intelligence and names it for you. Nothing leaves your Mac."),
     ("mac-02-watch", watch, "Watch a folder.\nForget about it.", "New downloads, screenshots and recordings are renamed as they arrive."),
     ("mac-03-naming", naming, "Named the way\nyou like.", "Choose the style and length, add the date, and give your own instructions."),
+    ("mac-04-number", number, "Numbered,\nin order.", "Sort by name, date created or date taken. Skipped files leave no gaps."),
 ]
 for (name, picture, title, subtitle) in shots {
     // The App Store rejects screenshots with an alpha channel.

@@ -31,7 +31,7 @@ Renamer); the API cannot do that.
 Turn IMG_4417 and scan0042 into names you can find. Renamer reads each file on your Mac with Apple Intelligence and names it for what's inside. Nothing leaves your Mac.
 
 **Description (4000):**
-Renamer gives your files names that say what they are. It reads each file with the Apple Intelligence model built into your Mac and renames it from its contents: IMG_4417.heic becomes King Penguin.heic, scan0042.pdf becomes Invoice From Acme Plumbing LLC.pdf, New Recording 12.m4a becomes Dentist Appointment Reminder.m4a.
+Renamer gives your files names that say what they are. It reads each file with the Apple Intelligence model built into your Mac and renames it from its contents: IMG_4417.heic becomes King Penguin.heic, scan0042.pdf becomes Invoice for Water Heater Replacement.pdf, New Recording 12.m4a becomes Reminder to Call Dentist.m4a.
 
 Everything happens on your Mac. No file, and no file name, is ever sent anywhere.
 
