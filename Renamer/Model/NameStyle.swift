@@ -200,12 +200,16 @@ nonisolated enum NameFormatter {
         // "Pool Ball Image.jpg": the extension already says what kind of file it is.
         if words.count >= 3, let last = words.last, ["image", "picture", "file"].contains(last.lowercased()) { words.removeLast() }
         if options.isNumbered { words = withoutCounters(words) }
+        // Text in capitals (a caption burned into a video, a scanned form) can lead the model to
+        // answer in capitals; left alone, some names in a batch would shout and others not.
+        let isShouted = isShouted(words)
+        if isShouted { words = words.map(quieted) }
         guard !words.isEmpty else { return nil }
 
         let styled: [String]
         switch options.style {
         case .title:
-            styled = words.enumerated().map { index, word in titleCased(word, isFirst: index == 0) }
+            styled = words.enumerated().map { index, word in titleCased(word, isFirst: index == 0, capitalizingParts: isShouted) }
         case .sentence:
             styled = words.enumerated().map { index, word in index == 0 ? capitalizingFirst(word) : word }
         case .hyphens, .underscores:
@@ -297,7 +301,62 @@ nonisolated enum NameFormatter {
         return words.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "’")) }.filter { !$0.isEmpty }
     }
 
-    private static func titleCased(_ word: String, isFirst: Bool) -> String {
+    /// Abbreviations that keep their capitals when a reply written all in capitals is brought
+    /// back to normal. Those without a vowel ("PDF", "LLC") are recognised without being listed.
+    /// "IT", "US", "AM" and the like are left out: in such a reply the everyday word is likelier.
+    private static let knownAcronyms: Set<String> = [
+        "AI", "API", "ATM", "BBQ", "CEO", "CFO", "CIA", "CPA", "CPU", "DIY", "DNA", "DOB", "EIN", "ESPN", "EU", "EV", "FAA", "FAQ",
+        "FBI", "FDA", "FEMA", "GPU", "HOA", "HVAC", "IBM", "ID", "IKEA", "IRA", "IRS", "ISO", "ISS", "LED", "NASA", "NATO",
+        "NBA", "NCAA", "NOAA", "NYC", "OCR", "PTA", "PTO", "RSVP", "SEO", "SUV", "UAE", "UFO", "UI", "UK", "UN", "UNESCO",
+        "UNICEF", "UPS", "URL", "USA", "USB", "USPS", "UV", "UX", "VIP", "WWII",
+        "II", "III", "IV", "VI", "VII", "VIII", "IX", "XI", "XII",
+    ]
+    /// No vowel, but words all the same.
+    private static let abbreviatedWords: Set<String> = ["DR", "FT", "JR", "MR", "MRS", "MS", "MT", "MTN", "ND", "RD", "SR", "ST", "TH", "VS"]
+
+    private static func isAcronym(_ word: String) -> Bool {
+        if knownAcronyms.contains(word) { return true }
+        return word.count <= 5 && !abbreviatedWords.contains(word)
+            && word.allSatisfy { $0.isASCII && $0.isUppercase && !"AEIOUY".contains($0) }
+    }
+
+    private static func isAllCapitals(_ word: String) -> Bool {
+        word.contains(where: \.isUppercase) && !word.contains(where: \.isLowercase)
+    }
+
+    /// Whether the reply is written in capitals, as opposed to holding an acronym or two. Words
+    /// with a digit ("4K", "Q3") and single letters say nothing either way.
+    private static func isShouted(_ words: [String]) -> Bool {
+        let telling = words.filter { word in
+            !word.contains(where: \.isNumber) && word.filter(\.isLetter).count > 1 && (word.contains(where: \.isUppercase) || word.contains(where: \.isLowercase))
+        }
+        let capitals = telling.filter(isAllCapitals)
+        let shouted = capitals.filter { $0.count > 3 && !isAcronym($0) }
+        // Every word in capitals: one real word among them, or simply too many for acronyms.
+        if capitals.count == telling.count { return !shouted.isEmpty || capitals.count > 2 }
+        // Mostly capitals ("LAKE TAHOE SUNRISE Time-Lapse").
+        return shouted.count > 1 && capitals.count * 2 > telling.count
+    }
+
+    /// A word of a shouted reply in lowercase, unless it is written in capitals anyway.
+    private static func quieted(_ word: String) -> String {
+        guard isAllCapitals(word), !word.contains(where: \.isNumber) else { return word }
+        if word == "A" { return "a" }
+        return word.split(separator: "-", omittingEmptySubsequences: false).map { part in
+            // A lone letter is a name: "Plan B", "X-ray".
+            part.count == 1 || isAcronym(String(part)) ? String(part) : part.lowercased()
+        }.joined(separator: "-")
+    }
+
+    /// `capitalizingParts` is for words that arrived in capitals, where nothing says how a
+    /// hyphenated one is normally written: "TIME-LAPSE" becomes "Time-Lapse", as the model
+    /// usually has it.
+    private static func titleCased(_ word: String, isFirst: Bool, capitalizingParts: Bool) -> String {
+        if capitalizingParts, word.contains("-") {
+            return word.split(separator: "-", omittingEmptySubsequences: false).enumerated().map { index, part in
+                index > 0 && smallWords.contains(String(part)) ? String(part) : capitalizingFirst(String(part))
+            }.joined(separator: "-")
+        }
         // Leave "iPhone", "NASA" and "Q3" as the model wrote them.
         if word.dropFirst().contains(where: \.isUppercase) || word.contains(where: \.isNumber) { return word }
         if !isFirst, smallWords.contains(word.lowercased()) { return word.lowercased() }

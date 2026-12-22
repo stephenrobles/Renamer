@@ -121,6 +121,36 @@ enum DebugSupport {
         let told = NameGenerator.instructions(for: wordy)
         check("instructions are used up to the limit", told.contains("LAST") && !told.contains("CUT"))
 
+        // 1.3.1: a reply written in capitals follows the chosen style like any other.
+        func named(_ reply: String, _ style: NameStyle = .title) -> String? {
+            NameFormatter.baseName(from: reply, fileExtension: "mp4", options: FolderRules(style: style, length: .long).options, date: nil)
+        }
+        func checkNames(_ name: String, _ cases: [(String, String)], style: NameStyle = .title) {
+            let wrong = cases.filter { named($0.0, style) != $0.1 }.map { "\($0.0) -> \(named($0.0, style) ?? "nil"), not \($0.1)" }
+            check(([name] + wrong).joined(separator: "\n     "), wrong.isEmpty)
+        }
+        checkNames("a reply in capitals comes out in Title Case", [
+            ("TIMELAPSE DOWNTOWN CONSTRUCTION WEEK 12", "Timelapse Downtown Construction Week 12"),
+            ("TL HARBOR BRIDGE NIGHT 4K", "TL Harbor Bridge Night 4K"),
+            ("BLUE LAKE", "Blue Lake"), ("SUNRISE", "Sunrise"), ("THE FOG AND THE BAY", "The Fog and the Bay"),
+            ("TIME-LAPSE OF MT RAINIER", "Time-Lapse of Mt Rainier"), ("BLACK-AND-WHITE PORTRAIT", "Black-and-White Portrait"),
+            ("LAKE TAHOE SUNRISE Time-Lapse", "Lake Tahoe Sunrise Time-Lapse"), ("DON'T WALK SIGN", "Don’t Walk Sign"),
+            ("ÉTÉ À PARIS", "Été À Paris"),
+        ])
+        checkNames("acronyms survive a reply in capitals", [
+            ("NASA LAUNCH ARTEMIS II", "NASA Launch Artemis II"), ("ACME PLUMBING LLC INVOICE Q3", "Acme Plumbing LLC Invoice Q3"),
+            ("CHEST X-RAY PLAN B", "Chest X-Ray Plan B"),
+        ])
+        checkNames("a normal reply keeps the capitals it has", [
+            ("NASA iPhone Budget Q3", "NASA iPhone Budget Q3"), ("NASA FAQ", "NASA FAQ"), ("NASA", "NASA"), ("IRS W-2 2024", "IRS W-2 2024"),
+            ("IKEA Invoice", "IKEA Invoice"), ("CANON Camera Manual", "CANON Camera Manual"), ("USPS UPS Shipping Rates", "USPS UPS Shipping Rates"),
+        ])
+        checkNames("a reply in capitals comes out in Sentence case", [
+            ("DOWNTOWN CONSTRUCTION WEEK 12", "Downtown construction week 12"), ("DAY IN A PARK WITH NASA", "Day in a park with NASA"),
+            ("Letter from NASA about iPhone", "Letter from NASA about iPhone"),
+        ], style: .sentence)
+        checkNames("hyphenated names stay lowercase", [("LAKE TAHOE NASA", "lake-tahoe-nasa")], style: .hyphens)
+
         func record(_ batch: UUID?) -> RenameRecord {
             RenameRecord(directory: "/tmp", oldName: "a", newName: "b", source: batch == nil ? .watch : .batch, batchID: batch)
         }

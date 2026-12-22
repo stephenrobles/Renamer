@@ -25,7 +25,7 @@ Renamer); the API cannot do that.
 - **Marketing URL:** https://beard.fm/app/renamer/
 - **App privacy:** Data Not Collected
 
-## Version Information (1.3)
+## Version Information (1.3.1)
 
 **Promotional text (170):**
 Turn IMG_4417 and scan0042 into names you can find. Renamer reads each file on your Mac with Apple Intelligence and names it for what's inside. Nothing leaves your Mac.
@@ -73,10 +73,7 @@ CAREFUL BY DESIGN
 Renamer requires macOS 26 or later on a Mac with Apple silicon, with Apple Intelligence turned on.
 
 **What's New (4000):**
-• Number files in sequence. Turn it on in Rename Folder and names come out 001, 002, 003, in order and with no gaps. Choose the first number, how many digits, which end of the name, and whether they follow the current name, the date created or the date taken.
-• Longer instructions. Your Instructions in Naming can now run to 4,000 characters, up from 600, with a count of how much you have used.
-• Change your mind. Rename Folder now has Include Them next to files Renamer has already named, so you can name a folder again.
-• Undo now covers the whole run in very large folders.
+• Names no longer come out in all capitals when you have chosen Title Case or Sentence case. Text in capitals in a file, such as a caption in a video, could do that to some names in a batch. Common acronyms such as NASA keep their capitals.
 
 **Keywords (100):**
 rename,file,batch,ai,organize,downloads,screenshot,pdf,scan,voice memo,folder,watch,tidy,name
