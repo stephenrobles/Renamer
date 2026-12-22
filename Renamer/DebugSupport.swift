@@ -16,6 +16,7 @@ import SwiftUI
 /// - `--numbering-options`: show the numbering popover's contents in a window, for a snapshot.
 /// - `--run`: start on the opened folder as if the button had been clicked; `--apply` then
 ///   accepts the previewed names, and `--then-undo` undoes the run two seconds after it ends.
+/// - `--then-clear`: press Clear at the end (with or without `--run`), as the button does.
 /// - `--snapshot <path>`: once a second, write a picture of the window and a text dump of the
 ///   app's state into that folder (also passed to `open`).
 ///
@@ -250,10 +251,17 @@ enum DebugSupport {
                 MainActor.assumeIsolated { writeSnapshot() }
             }
         }
-        guard arguments.contains("--run") else { return }
+        guard arguments.contains("--run") || arguments.contains("--then-clear") else { return }
         Task {
             let batch = BatchRenamer.shared
             await wait(until: { batch.phase == .ready })
+            defer {
+                if arguments.contains("--then-clear") {
+                    writeSnapshot()
+                    batch.clear()
+                }
+            }
+            guard arguments.contains("--run") else { return }
             if arguments.contains("--include-named") {
                 batch.includeAlreadyNamed()
                 await wait(until: { batch.phase == .ready })

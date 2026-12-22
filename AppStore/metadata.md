@@ -25,7 +25,7 @@ Renamer); the API cannot do that.
 - **Marketing URL:** https://beard.fm/app/renamer/
 - **App privacy:** Data Not Collected
 
-## Version Information (1.3.1)
+## Version Information (1.3.2)
 
 **Promotional text (170):**
 Turn IMG_4417 and scan0042 into names you can find. Renamer reads each file on your Mac with Apple Intelligence and names it for what's inside. Nothing leaves your Mac.
@@ -73,6 +73,7 @@ CAREFUL BY DESIGN
 Renamer requires macOS 26 or later on a Mac with Apple silicon, with Apple Intelligence turned on.
 
 **What's New (4000):**
+• Rename Folder has a Clear button. It closes the folder you chose, and Renamer no longer opens it again the next time. Your files stay as they are.
 • Names no longer come out in all capitals when you have chosen Title Case or Sentence case. Text in capitals in a file, such as a caption in a video, could do that to some names in a batch. Common acronyms such as NASA keep their capitals.
 
 **Keywords (100):**

@@ -95,6 +95,9 @@ struct RenameFolderView: View {
                     .truncationMode(.middle)
             }
             Spacer()
+            Button("Clear") { batch.clear() }
+                .disabled(batch.phase == .working)
+                .help("Close this folder. The files in it stay as they are.")
             Button("Choose…") { FolderPanel.chooseFolderToRename() }
                 .disabled(batch.phase == .working)
         }

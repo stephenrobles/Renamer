@@ -121,6 +121,8 @@ final class BatchRenamer {
         rescan()
     }
 
+    /// Puts the folder away, so the window is back to choosing one and the next launch doesn't
+    /// bring this one back. Nothing in the folder changes.
     func clear() {
         task?.cancel()
         listGeneration += 1
@@ -129,6 +131,10 @@ final class BatchRenamer {
         includesAlreadyNamed = false
         items = []
         leftOut = []
+        unsupportedCount = 0
+        alreadyNamedCount = 0
+        completedCount = 0
+        errorMessage = nil
         phase = .empty
         settings.lastFolderBookmark = nil
     }
