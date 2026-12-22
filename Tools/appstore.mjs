@@ -7,7 +7,7 @@
 //   metadata     name/subtitle/privacy URL, categories, version text (description, keywords, …), review details
 //   prepare      content rights, age rating (nothing applies), free price, availability in all territories
 //   screenshots  replace the Mac screenshot set with AppStore/screenshots/mac-*.png (2880 × 1800)
-//   attach       attach the newest processed build to the version
+//   attach       attach the project's current build to the version (exit code 2 while it is still processing)
 //   submit       submit the version for review
 //   release      automatic release after approval, or --manual to release by hand
 //   withdraw     cancel the pending review submission (the version becomes Developer Rejected) so a new build can be attached and resubmitted
@@ -31,6 +31,9 @@ const PLATFORM = "MAC_OS";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const VERSION = process.env.ASC_VERSION
   || readFileSync(join(ROOT, "Renamer.xcodeproj/project.pbxproj"), "utf8").match(/MARKETING_VERSION = ([^;]+);/)[1].trim();
+/// The build that belongs to that version: CURRENT_PROJECT_VERSION, or ASC_BUILD.
+const BUILD = process.env.ASC_BUILD
+  || readFileSync(join(ROOT, "Renamer.xcodeproj/project.pbxproj"), "utf8").match(/CURRENT_PROJECT_VERSION = ([^;]+);/)[1].trim();
 const API = "https://api.appstoreconnect.apple.com/v1";
 
 // ---------- auth ----------
@@ -257,8 +260,9 @@ async function attach() {
   const a = await app();
   const v = await version(a.id);
   const builds = await get(`/builds?filter[app]=${a.id}&filter[preReleaseVersion.platform]=${PLATFORM}&sort=-uploadedDate&limit=10`);
-  const build = builds.data.find((b) => b.attributes.processingState === "VALID");
-  if (!build) { console.log(`no processed build yet (${builds.data.map((b) => b.attributes.version + ":" + b.attributes.processingState).join(", ") || "none"})`); process.exitCode = 2; return; }
+  // Only the project's own build: while it is still processing, the newest one is the last release's.
+  const build = builds.data.find((b) => b.attributes.version === BUILD && b.attributes.processingState === "VALID");
+  if (!build) { console.log(`build ${BUILD} is not processed yet (${builds.data.map((b) => b.attributes.version + ":" + b.attributes.processingState).join(", ") || "none"})`); process.exitCode = 2; return; }
   // The app has no encryption beyond what macOS provides, so no export compliance documentation is needed.
   if (build.attributes.usesNonExemptEncryption !== false) {
     await patch(`/builds/${build.id}`, { data: { type: "builds", id: build.id, attributes: { usesNonExemptEncryption: false } } });
